@@ -40,6 +40,14 @@
   padding: 0 clamp(12px, 2vw, 16px);
 }
 
+@media (max-width: 480px) {
+  .shell {
+    width: calc(100% - 16px);
+    margin: 8px auto 16px;
+    padding: 0 8px;
+  }
+}
+
 .top { 
   display: flex; 
   justify-content: space-between; 
@@ -61,11 +69,19 @@ h1 {
   font-size: clamp(11px, 2vw, 13px); 
 }
 
-@media (max-width: 768px) {
-  .shell { width: calc(100% - 24px); margin: 16px auto 30px; }
-  .top { padding: 6px 4px 12px; }
-  h1 { font-size: 18px; }
-  .top p { font-size: 12px; }
+@media (max-width: 480px) {
+  .top {
+    padding: 4px 2px 6px;
+    gap: 8px;
+  }
+  h1 {
+    font-size: 18px;
+    margin: 0;
+  }
+  .top p {
+    margin: 2px 0 0;
+    font-size: 12px;
+  }
 }
 
 .btn {
@@ -131,6 +147,13 @@ h1 {
 .search { 
   position: relative; 
   width: 100%;
+  margin-bottom: clamp(8px, 1.5vh, 12px);
+}
+
+@media (max-width: 480px) {
+  .search {
+    margin-bottom: 6px;
+  }
 }
 
 .search input {
@@ -184,8 +207,15 @@ h1 {
   background: rgba(10,12,18,.9);
   backdrop-filter: blur(12px);
   z-index: 5;
-  max-height: clamp(200px, 50vh, 300px);
+  max-height: clamp(140px, 35vh, 300px);
   overflow-y: auto;
+}
+
+@media (max-width: 480px) {
+  .suggestions {
+    top: calc(100% + 6px);
+    max-height: 140px;
+  }
 }
 
 .sug {
