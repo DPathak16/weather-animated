@@ -4,20 +4,14 @@ import { SceneEngine } from './scene-engine';
 import { DEFAULT_SCENE, cloudCover, moonPhase, precipitationLevel, sceneParamsFrom, skyArc } from './scene-params';
 import { SceneParams } from './scene-types';
 import { horizonGlow, skyPalette } from './sky';
+import { makeForecast } from '../testing/forecast-fixture';
 
 function forecastAt(time: string, isDay: number, code = 0, tempC = 5): ForecastResponse {
-  return {
-    timezone: 'America/Toronto',
-    current: { time, temperature_2m: tempC, apparent_temperature: tempC, wind_speed_10m: 12, weather_code: code, is_day: isDay },
-    daily: {
-      time: ['2026-12-19'],
-      temperature_2m_max: [1],
-      temperature_2m_min: [-4],
-      weather_code: [code],
-      sunrise: ['2026-12-19T08:00'],
-      sunset: ['2026-12-19T16:00'],
-    },
-  };
+  const f = makeForecast({ time, isDay, code, tempC });
+  f.daily.sunrise = ['2026-12-19T08:00', '2026-12-20T08:00', '2026-12-21T08:00'];
+  f.daily.sunset = ['2026-12-19T16:00', '2026-12-20T16:00', '2026-12-21T16:00'];
+  f.current.wind_speed_10m = 12;
+  return f;
 }
 
 describe('scene parameters', () => {
@@ -112,6 +106,7 @@ describe('SceneEngine', () => {
     ['cloudy', false, 2],
     ['cloudy', false, 3],
     ['rain', false, 63],
+    ['rain', false, 66],
     ['snow', false, 73],
     ['thunder', false, 95],
     ['fog', false, 45],
@@ -140,6 +135,39 @@ describe('SceneEngine', () => {
       expect(pixel[3]).toBe(255);
     });
   }
+
+  it('puts raindrops on the glass only while it rains', () => {
+    const engine = engineOn(document.createElement('canvas'));
+    engine.setParams({ ...DEFAULT_SCENE, theme: 'rain', code: 63 });
+    engine.snap();
+    for (let i = 0; i < 60; i++) engine.frame(1 / 60);
+    expect(engine.glass.count).toBeGreaterThan(0);
+
+    engine.setParams({ ...DEFAULT_SCENE, theme: 'clear', code: 0 });
+    engine.snap();
+    expect(engine.glass.count).toBe(0);
+  });
+
+  it('builds up lying snow while it snows, and none in the rain', () => {
+    const engine = engineOn(document.createElement('canvas'));
+    engine.setParams({ ...DEFAULT_SCENE, theme: 'snow', code: 75 });
+    engine.snap();
+    expect(engine.snow.lying).toBeGreaterThan(5);
+
+    engine.setParams({ ...DEFAULT_SCENE, theme: 'rain', code: 63 });
+    engine.snap();
+    expect(engine.snow.lying).toBe(0);
+  });
+
+  it('mixes a few ice pellets into freezing rain', () => {
+    const engine = engineOn(document.createElement('canvas'));
+    engine.setParams({ ...DEFAULT_SCENE, theme: 'rain', code: 66 });
+    engine.snap();
+    expect(engine.glass.count).toBeGreaterThan(0);
+    expect(engine.snow.flakes).toBeGreaterThan(0);
+    // Ice pellets bounce off; they don't pile up like snow.
+    expect(engine.snow.lying).toBe(0);
+  });
 
   it('reports lightning strikes so thunder can follow', () => {
     const engine = engineOn(document.createElement('canvas'));

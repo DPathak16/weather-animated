@@ -34,8 +34,16 @@ export class WeatherService {
       .set('latitude', String(lat))
       .set('longitude', String(lon))
       .set('timezone', 'auto')
-      .set('current', 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day')
-      .set('daily', 'temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset');
+      .set(
+        'current',
+        'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,' +
+          'wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,is_day',
+      )
+      .set('hourly', 'temperature_2m,precipitation_probability,weather_code,is_day,uv_index,visibility')
+      .set(
+        'daily',
+        'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,uv_index_max,sunrise,sunset',
+      );
 
     return this.http.get<ForecastResponse>(this.forecastUrl, { params });
   }
