@@ -4,8 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, takeUntil } from 'rxjs';
 
 import { WeatherService } from './core/weather.service';
-import { ForecastResponse, Suggestion, WeatherTheme } from './core/weather.models';
-import { isNightNow, themeFromOpenMeteo, weatherLabel } from './core/weather-theme-util';
+import { DayForecast, ForecastResponse, Suggestion, WeatherTheme } from './core/weather.models';
+import { buildDays, themeFromOpenMeteo, weatherLabel } from './core/weather-theme-util';
 
 @Component({
   selector: 'app-root',
@@ -16,10 +16,13 @@ import { isNightNow, themeFromOpenMeteo, weatherLabel } from './core/weather-the
 })
 export class AppComponent implements OnDestroy {
   @HostBinding('class') get hostClass() {
-    return `theme-${this.theme}`;
+    return `theme-${this.theme}${this.isNight ? ' is-night' : ''}`;
   }
 
   theme: WeatherTheme = 'clear';
+  /** True between local sunset and sunrise at the selected place. */
+  isNight = false;
+  days: DayForecast[] = [];
   cityQuery = '';
   suggestions: Suggestion[] = [];
   selectedPlace?: Suggestion;
@@ -96,8 +99,9 @@ export class AppComponent implements OnDestroy {
       .subscribe({
         next: (data) => {
           this.forecast = data;
-          const night = isNightNow(data.current.time);
-          this.theme = themeFromOpenMeteo(data.current.weather_code, night);
+          this.days = buildDays(data.daily);
+          this.isNight = data.current.is_day === 0;
+          this.theme = themeFromOpenMeteo(data.current.weather_code, !this.isNight);
           this.status = `Showing weather${this.selectedPlace?.name ? ` for ${this.selectedPlace.name}` : ''}.`;
           this.loading = false;
         },
@@ -119,14 +123,6 @@ export class AppComponent implements OnDestroy {
   }
   feelsLike() {
     return this.forecast ? `${Math.round(this.forecast.current.apparent_temperature)}°C` : '';
-  }
-  dayHi(i: number) {
-    const v = this.forecast?.daily.temperature_2m_max?.[i];
-    return v == null ? '' : `${Math.round(v)}°`;
-  }
-  dayLo(i: number) {
-    const v = this.forecast?.daily.temperature_2m_min?.[i];
-    return v == null ? '' : `${Math.round(v)}°`;
   }
 
   ngOnDestroy() {

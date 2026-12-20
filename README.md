@@ -1,59 +1,60 @@
-# WeatherAnimated
+# What Is My Weather
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 19.2.12.
+Current weather and a 7-day forecast for any city, on an animated background that changes with the sky.
 
-## Development server
+**Live:** https://weather-animated.vercel.app
 
-To start a local development server, run:
+## Features
 
-```bash
-ng serve
-```
+- **City search** with suggestions as you type, or **Use my location** to use the browser's location.
+- **Current conditions:** temperature, what it feels like, wind speed and the local time zone.
+- **7-day forecast:** a card for each day with the weekday, an icon, the condition, and the high and low.
+- **Animated scenes drawn in pure CSS** for clear, cloudy, rain, snow, thunderstorm and fog. A clear night shows the moon and stars. Other weather keeps its animation after dark under a darker sky.
+- **Real day and night:** the app goes by the place's actual sunrise and sunset, not fixed hours.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Tech
 
-## Code scaffolding
+- [Angular 19](https://angular.dev) (a standalone component), TypeScript and SCSS
+- [Open-Meteo](https://open-meteo.com) for the forecast and city search: free, no API key needed
+- Deployed on [Vercel](https://vercel.com)
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Run it locally
 
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
+Needs Node.js 20 or newer.
 
 ```bash
-ng build
+npm install
+npm start
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Then open http://localhost:4200. The page reloads when you save a file.
 
-## Running unit tests
-
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+## Build
 
 ```bash
-ng test
+npm run build
 ```
 
-## Running end-to-end tests
+The production build goes to `dist/weather-animated/browser`.
 
-For end-to-end (e2e) testing, run:
+## Tests
 
 ```bash
-ng e2e
+npm test
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+The tests run in Karma with Chrome. To use another Chromium-based browser, point `CHROME_BIN` at its executable, for example:
 
-## Additional Resources
+```bash
+CHROME_BIN=/path/to/chromium npx ng test --watch=false --browsers=ChromeHeadless
+```
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+## Project layout
+
+```
+src/app/
+  app.component.*            Page layout, animated scenes and search
+  core/weather.service.ts    Open-Meteo forecast and city search calls
+  core/weather.models.ts     API response and view types
+  core/weather-theme-util.ts Weather codes → scene, label, icon; forecast cards
+```
