@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
+import { KpEntry } from './aurora';
 import { ArchiveResponse } from './normals';
 import {
   AirQualityResponse,
@@ -90,6 +91,11 @@ export class WeatherService {
       .set('daily', 'temperature_2m_max,temperature_2m_min')
       .set('timezone', 'auto');
     return this.http.get<ArchiveResponse>(this.archiveUrl, { params });
+  }
+
+  /** NOAA's geomagnetic activity (Kp) for the past week and the next three days, for the northern lights. */
+  getKp(): Observable<KpEntry[]> {
+    return this.http.get<KpEntry[]>('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json');
   }
 
   /** The current weather at several places in one request, in the order given. */

@@ -71,6 +71,9 @@ export class WeatherSceneComponent implements AfterViewInit, OnChanges, OnDestro
       this.resizeObserver = new ResizeObserver(() => this.resize());
       this.resizeObserver.observe(canvas);
       this.reducedMotion?.addEventListener('change', this.restart);
+      // The depth effect: the scene leans a little towards the mouse, or with the tilt of a phone.
+      window.addEventListener('pointermove', this.onPointer, { passive: true });
+      window.addEventListener('deviceorientation', this.onOrientation, { passive: true });
       this.start();
     });
   }
@@ -88,6 +91,8 @@ export class WeatherSceneComponent implements AfterViewInit, OnChanges, OnDestro
     this.stop();
     this.resizeObserver?.disconnect();
     this.reducedMotion?.removeEventListener('change', this.restart);
+    window.removeEventListener('pointermove', this.onPointer);
+    window.removeEventListener('deviceorientation', this.onOrientation);
     if (this.engine) this.engine.onLightning = undefined;
   }
 
@@ -116,6 +121,18 @@ export class WeatherSceneComponent implements AfterViewInit, OnChanges, OnDestro
     cancelAnimationFrame(this.frameId);
     this.frameId = 0;
   }
+
+  private readonly onPointer = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse' || this.isStill() || !this.engine) return;
+    // Nearer layers move against the pointer, as if you were looking past them.
+    this.engine.setTilt(-((e.clientX / window.innerWidth) * 2 - 1), -((e.clientY / window.innerHeight) * 2 - 1));
+  };
+
+  private readonly onOrientation = (e: DeviceOrientationEvent) => {
+    if (e.gamma == null || e.beta == null || this.isStill() || !this.engine) return;
+    // Held at about 45° is level; tilting 30° either way is as far as it goes.
+    this.engine.setTilt(-e.gamma / 30, -(e.beta - 45) / 30);
+  };
 
   private readonly restart = () => {
     this.stop();

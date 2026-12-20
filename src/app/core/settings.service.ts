@@ -1,11 +1,19 @@
 import { Injectable, signal } from '@angular/core';
 
+import { ALL_SOUNDS, SoundParts } from '../scene/ambient-sound.service';
 import { Units } from './units';
 import { Suggestion } from './weather.models';
 
 const UNITS_KEY = 'wa.units';
 const RECENTS_KEY = 'wa.recents';
 const FAVORITES_KEY = 'wa.favorites';
+const SOUND_KEY = 'wa.sound';
+
+export interface SoundSettings {
+  /** 0 to 1. */
+  volume: number;
+  parts: SoundParts;
+}
 const MAX_RECENTS = 5;
 const MAX_FAVORITES = 8;
 
@@ -35,6 +43,22 @@ export class SettingsService {
   readonly units = signal<Units>(read<Units>(UNITS_KEY, 'metric') === 'imperial' ? 'imperial' : 'metric');
   readonly recents = signal<Suggestion[]>(this.validPlaces(read<unknown>(RECENTS_KEY, []), MAX_RECENTS));
   readonly favorites = signal<Suggestion[]>(this.validPlaces(read<unknown>(FAVORITES_KEY, []), MAX_FAVORITES));
+  readonly sound = signal<SoundSettings>(this.validSound(read<unknown>(SOUND_KEY, null)));
+
+  setSound(sound: SoundSettings): void {
+    this.sound.set(sound);
+    write(SOUND_KEY, sound);
+  }
+
+  private validSound(value: unknown): SoundSettings {
+    const v = (value ?? {}) as Partial<SoundSettings>;
+    const volume = typeof v.volume === 'number' && v.volume >= 0 && v.volume <= 1 ? v.volume : 1;
+    const parts = { ...ALL_SOUNDS };
+    for (const k of Object.keys(parts) as (keyof SoundParts)[]) {
+      if (typeof v.parts?.[k] === 'boolean') parts[k] = v.parts[k];
+    }
+    return { volume, parts };
+  }
 
   setUnits(units: Units): void {
     this.units.set(units);

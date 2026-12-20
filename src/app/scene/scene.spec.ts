@@ -350,3 +350,105 @@ describe('drawing the sun and moon', () => {
     expect(engine.moon.visibility).toBe(1);
   });
 });
+
+describe('rainbows, northern lights, heat shimmer and hail', () => {
+  function engineOn(canvas: HTMLCanvasElement, w = 400, h = 300): SceneEngine {
+    canvas.width = w;
+    canvas.height = h;
+    const engine = new SceneEngine(canvas.getContext('2d')!);
+    engine.resize(w, h, 1);
+    return engine;
+  }
+  /** How many pixels in a region are clearly coloured (one channel well above the others). */
+  function colourful(canvas: HTMLCanvasElement, x: number, y: number, w: number, h: number, test: (r: number, g: number, b: number) => boolean) {
+    const d = canvas.getContext('2d')!.getImageData(x, y, w, h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (test(d[i], d[i + 1], d[i + 2])) n++;
+    return n;
+  }
+  const run = (engine: SceneEngine, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) engine.frame(1 / 60);
+  };
+
+  it('finds a rainbow when the sun comes out after rain, opposite a low sun', () => {
+    // Toronto, Dec 20: rain until 1 PM, then sunny at 2 PM, with the sun about 16° up.
+    const f = makeForecast({ time: '2026-12-20T14:00', code: 1, isDay: 1, hourlyCodes: (i) => (i < 37 ? 61 : 1) });
+    const p = sceneParamsFrom(f);
+    expect(p.rainbow!).toBeGreaterThan(0.5);
+    // No rain before: no rainbow.
+    expect(sceneParamsFrom(makeForecast({ time: '2026-12-20T14:00', code: 1, isDay: 1 })).rainbow).toBe(0);
+    // Nor at night.
+    expect(sceneParamsFrom(makeForecast({ time: '2026-12-20T22:00', code: 1, isDay: 0, hourlyCodes: () => 61 })).rainbow).toBe(0);
+  });
+
+  it('draws the rainbow’s bands on the side away from the sun', () => {
+    const canvas = document.createElement('canvas');
+    const engine = engineOn(canvas);
+    const base = { ...DEFAULT_SCENE, code: 1, arc: 0.9 };
+    engine.setParams(base);
+    engine.snap();
+    engine.render();
+    const ctx = canvas.getContext('2d')!;
+    const before = ctx.getImageData(0, 0, 400, 300).data;
+    engine.setParams({ ...base, rainbow: 1 });
+    engine.snap();
+    engine.render();
+    const after = ctx.getImageData(0, 0, 400, 300).data;
+    /** Pixels where red rose clearly: the warm outer bands of the bow. */
+    const warmer = (x0: number, x1: number) => {
+      let n = 0;
+      for (let y = 0; y < 300; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * 400 + x) * 4;
+          if (after[i] - before[i] > 10) n++;
+        }
+      }
+      return n;
+    };
+    // The sun is low on the right, late in the day, so the bow is on the left.
+    expect(warmer(0, 150)).toBeGreaterThan(1000);
+    expect(warmer(0, 150)).toBeGreaterThan(warmer(270, 400) * 5);
+  });
+
+  it('draws the northern lights on a clear night, green', () => {
+    const canvas = document.createElement('canvas');
+    const engine = engineOn(canvas);
+    const night = { ...DEFAULT_SCENE, theme: 'night' as const, isNight: true, code: 0, arc: 0.5 };
+    engine.setParams(night);
+    engine.snap();
+    engine.render();
+    const green = (r: number, g: number, b: number) => g > r + 30 && g > b + 10;
+    expect(colourful(canvas, 0, 0, 400, 150, green)).toBeLessThan(20);
+    engine.setParams({ ...night, aurora: 1 });
+    run(engine, 6);
+    expect(colourful(canvas, 0, 0, 400, 150, green)).toBeGreaterThan(400);
+  });
+
+  it('makes the ground shimmer on a hot sunny day only', () => {
+    const engine = engineOn(document.createElement('canvas'));
+    engine.setParams({ ...DEFAULT_SCENE, code: 0, tempC: 36 });
+    engine.snap();
+    expect(engine.shimmer.target).toBeGreaterThan(0.8);
+    engine.setParams({ ...DEFAULT_SCENE, code: 0, tempC: 22 });
+    expect(engine.shimmer.target).toBe(0);
+  });
+
+  it('throws hailstones in a hailstorm, which bounce where they land', () => {
+    const canvas = document.createElement('canvas');
+    const engine = engineOn(canvas);
+    engine.setParams({ ...DEFAULT_SCENE, theme: 'thunder', code: 99, arc: 0.5 });
+    run(engine, 3);
+    const stones = (engine.hail as unknown as { stones: { vy: number; bounces: number }[] }).stones;
+    expect(stones.length).toBe(120);
+    expect(stones.some((s) => s.bounces > 0)).toBeTrue();
+  });
+
+  it('leans nearer layers further with the depth effect, and settles back', () => {
+    const engine = engineOn(document.createElement('canvas'));
+    engine.setTilt(1, 0);
+    run(engine, 2);
+    expect((engine as unknown as { tilt: { x: number } }).tilt.x).toBeGreaterThan(0.9);
+    engine.snap();
+    expect((engine as unknown as { tilt: { x: number } }).tilt.x).toBe(0);
+  });
+});

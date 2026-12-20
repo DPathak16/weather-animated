@@ -1,3 +1,5 @@
+import { getPosition } from 'suncalc';
+
 import { MoonView, forecastInstant, moonView } from '../core/moon';
 import type { ForecastResponse } from '../core/weather.models';
 import { themeFromOpenMeteo } from '../core/weather-theme-util';
@@ -71,9 +73,29 @@ export function skyArcAt(time: string, isDay: boolean, daily: ForecastResponse['
   return clamp(1 - (rise - now) / nightLength, 0, 1);
 }
 
+/** Rain or showers that a rainbow can come from (not snow, freezing rain or storms). */
+const RAIN_CODES = [51, 53, 55, 61, 63, 65, 80, 81, 82];
+
+/**
+ * How likely a rainbow is, 0 to 1: the sun out after rain in the last two hours, or sunny
+ * showers, by day with the sun between 2° and 42° up (above 42° the bow is below the horizon).
+ */
+export function rainbowAt(f: ForecastResponse, time: string, code: number, isDay: boolean, moment: Date): number {
+  if (!isDay || f.latitude == null || f.longitude == null) return 0;
+  const h = f.hourly;
+  const i = h.time.indexOf(`${time.slice(0, 13)}:00`);
+  const rainedJustNow = i > 0 && [1, 2].some((k) => i - k >= 0 && RAIN_CODES.includes(h.weather_code[i - k]));
+  const sunnyShowers = code === 80 || code === 81;
+  if (!sunnyShowers && !(code <= 2 && rainedJustNow)) return 0;
+  const alt = getPosition(moment, f.latitude, f.longitude).altitude;
+  if (alt < 2 || alt > 42) return 0;
+  return clamp((42 - alt) / 8, 0, 1) * clamp((alt - 2) / 3, 0, 1) * (sunnyShowers ? 0.75 : 1);
+}
+
 export function sceneParamsFrom(f: ForecastResponse, now = new Date()): SceneParams {
   const isDay = f.current.is_day !== 0;
   const arc = skyArc(f);
+  const moment = forecastInstant(f, f.current.time) ?? now;
   return {
     theme: themeFromOpenMeteo(f.current.weather_code, isDay),
     isNight: !isDay,
@@ -83,6 +105,8 @@ export function sceneParamsFrom(f: ForecastResponse, now = new Date()): ScenePar
     arc,
     moon: moonFor(f, now, arc),
     mirrored: (f.latitude ?? 0) < 0,
+    rainbow: rainbowAt(f, f.current.time, f.current.weather_code, isDay, moment),
+    at: moment.getTime(),
   };
 }
 
@@ -129,6 +153,8 @@ function sceneAt(f: ForecastResponse, m: Moment, now: Date): SceneParams {
     arc,
     moon: moonFor(f, moment, arc),
     mirrored: (f.latitude ?? 0) < 0,
+    rainbow: rainbowAt(f, m.time, m.code, isDay, moment),
+    at: moment.getTime(),
   };
 }
 

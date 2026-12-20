@@ -9,6 +9,7 @@ import { LightWindow, MoonPanel, lightWindows, moonPanel } from './core/almanac'
 import { Nowcast, nowcast } from './core/nowcast';
 import { Activity, WearAdvice, goodDayFor, whatToWear } from './core/advice';
 import { Normal, normalFor, versusNormal } from './core/normals';
+import { KpEntry, auroraStrength, kpAt } from './core/aurora';
 import { POPULAR_PLACES_LIST } from './core/places';
 import { drawShareCard } from './core/share-card';
 import { CompareComponent } from './features/compare.component';
@@ -39,7 +40,7 @@ import {
   weatherIcon,
   weatherLabel,
 } from './core/weather-theme-util';
-import { AmbientSoundService } from './scene/ambient-sound.service';
+import { AmbientSoundService, SoundParts } from './scene/ambient-sound.service';
 import { DEFAULT_SCENE, addMinutes, sceneParamsAt, sceneParamsFrom, timelapseScene, timelapseTime } from './scene/scene-params';
 import { SceneParams } from './scene/scene-types';
 import { WeatherSceneComponent } from './scene/weather-scene.component';
@@ -96,6 +97,16 @@ export class AppComponent implements OnDestroy {
   /** The usual high and low for today, from the last ten years; null until it loads. */
   normal: Normal | null = null;
   wear: WearAdvice | null = null;
+  /** The sound mixer: volume and which sounds play. */
+  soundPanel = false;
+  readonly soundPartList: { key: keyof SoundParts; label: string }[] = [
+    { key: 'rain', label: 'Rain' },
+    { key: 'wind', label: 'Wind' },
+    { key: 'wildlife', label: 'Birds, crickets and owls' },
+    { key: 'thunder', label: 'Thunder' },
+  ];
+  /** Geomagnetic activity from NOAA, for the northern lights. */
+  private kp: KpEntry[] = [];
   /** A short note after sharing, such as "Picture saved". */
   shareNote = '';
   sharing = false;
@@ -183,7 +194,13 @@ export class AppComponent implements OnDestroy {
       .subscribe(() => {
         if (this.selectedPlace && !this.loading) this.loadWeather(this.selectedPlace, true);
         this.refreshFavorites();
+        this.loadKp();
       });
+    this.loadKp();
+
+    const s = this.settings.sound();
+    this.sound.setVolume(s.volume);
+    this.sound.setParts(s.parts);
 
     this.updateTitle();
     // Pick up where the last visit left off.
@@ -312,6 +329,27 @@ export class AppComponent implements OnDestroy {
     }
   }
 
+  setVolume(e: Event) {
+    const volume = Number((e.target as HTMLInputElement).value) / 100;
+    this.sound.setVolume(volume);
+    this.settings.setSound({ ...this.settings.sound(), volume });
+  }
+
+  toggleSoundPart(key: keyof SoundParts) {
+    const s = this.settings.sound();
+    const parts = { ...s.parts, [key]: !s.parts[key] };
+    this.sound.setParts(parts);
+    this.settings.setSound({ ...s, parts });
+  }
+
+  /** Closes the sound mixer on a click anywhere outside it. */
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(e: MouseEvent) {
+    if (!this.soundPanel) return;
+    const target = e.target as HTMLElement | null;
+    if (!target?.closest('[data-sound-mixer]')) this.soundPanel = false;
+  }
+
   // ─── Loading ───────────────────────────────────────────────────────────────
 
   private loadWeather(place: Suggestion, quiet = false) {
@@ -398,13 +436,34 @@ export class AppComponent implements OnDestroy {
     if (!quiet) this.stopPlaying();
     if (quiet && this.previewPos != null) {
       this.previewPos = Math.min(this.previewPos, this.hours.length - 1);
-      this.scene = this.sceneAtPos(this.previewPos);
+      this.setScene(this.sceneAtPos(this.previewPos));
     } else {
       this.previewPos = null;
-      this.scene = sceneParamsFrom(data);
+      this.setScene(sceneParamsFrom(data));
     }
-    this.sound.setScene(this.scene);
     this.updateTitle();
+  }
+
+  private loadKp() {
+    this.weather
+      .getKp()
+      .pipe(catchError(() => of<KpEntry[]>([])), takeUntil(this.destroy$))
+      .subscribe((list) => {
+        if (!Array.isArray(list) || !list.length) return;
+        this.kp = list;
+        if (this.forecast) this.setScene(this.scene);
+      });
+  }
+
+  /** Shows a scene in the sky and tells the sound, adding the northern lights where they'd show. */
+  private setScene(p: SceneParams) {
+    const f = this.forecast;
+    const aurora =
+      f?.latitude != null && f.longitude != null
+        ? auroraStrength(f.latitude, f.longitude, this.kp.length ? kpAt(this.kp, p.at ?? Date.now()) : null)
+        : 0;
+    this.scene = { ...p, aurora };
+    this.sound.setScene(this.scene);
   }
 
   private briefFrom(data: ForecastResponse): BriefWeather {
@@ -477,8 +536,7 @@ export class AppComponent implements OnDestroy {
     const p = Math.max(0, Math.min(pos, this.hours.length - 1));
     // Only the first day's start is "now"; later days start at midnight.
     this.previewPos = p > 0 || this.selectedDay > 0 ? p : null;
-    this.scene = this.sceneAtPos(p);
-    this.sound.setScene(this.scene);
+    this.setScene(this.sceneAtPos(p));
     this.scrollToPosition(p, scroll === 'smooth');
   }
 
@@ -771,6 +829,7 @@ export class AppComponent implements OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscape() {
+    this.soundPanel = false;
     this.exitAmbient();
   }
 

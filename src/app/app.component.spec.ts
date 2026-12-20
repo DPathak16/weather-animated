@@ -15,7 +15,7 @@ const isExtra = (url: string) =>
   url.startsWith(ARCHIVE_URL) || /weather\.gov|weather\.gc\.ca|swpc\.noaa\.gov|rainviewer/.test(url);
 const TORONTO = { name: 'Toronto', subtitle: 'Ontario, Canada', lat: 43.7, lon: -79.4 };
 const TOKYO = { name: 'Tokyo', subtitle: 'Japan', lat: 35.69, lon: 139.69 };
-const KEYS = ['wa.units', 'wa.recents', 'wa.favorites'];
+const KEYS = ['wa.units', 'wa.recents', 'wa.favorites', 'wa.sound'];
 
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -464,6 +464,34 @@ describe('AppComponent', () => {
     button('Compare another').click();
     fixture.detectChanges();
     expect(card().querySelector('table')).toBeNull();
+  });
+
+  it('has a sound mixer: volume and each sound on or off, remembered', () => {
+    create();
+    fixture.detectChanges();
+    const setParts = spyOn(sound, 'setParts').and.callThrough();
+    const setVolume = spyOn(sound, 'setVolume').and.callThrough();
+    el().querySelector<HTMLButtonElement>('button[aria-label="Sound settings"]')!.click();
+    fixture.detectChanges();
+    const panel = el().querySelector('[role="dialog"][aria-label="Sound settings"]')!;
+    expect(panel.textContent).toContain('Birds, crickets and owls');
+    const switches = panel.querySelectorAll<HTMLInputElement>('input[role="switch"]');
+    expect(switches.length).toBe(4);
+    switches[3].click(); // Thunder off
+    fixture.detectChanges();
+    expect(setParts).toHaveBeenCalledWith({ rain: true, wind: true, wildlife: true, thunder: false });
+    const volume = panel.querySelector<HTMLInputElement>('#sound-volume')!;
+    volume.value = '40';
+    volume.dispatchEvent(new Event('input'));
+    expect(setVolume).toHaveBeenCalledWith(0.4);
+    expect(JSON.parse(localStorage.getItem('wa.sound')!)).toEqual({
+      volume: 0.4,
+      parts: { rain: true, wind: true, wildlife: true, thunder: false },
+    });
+    // A click elsewhere closes it.
+    document.body.click();
+    fixture.detectChanges();
+    expect(el().querySelector('[aria-label="Sound settings"][role="dialog"]')).toBeNull();
   });
 
   // ─── Full-screen sky ─────────────────────────────────────────────────────
