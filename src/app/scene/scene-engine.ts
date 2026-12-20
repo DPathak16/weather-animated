@@ -1,6 +1,7 @@
 import { Moon, Stars, Sun } from './celestial';
 import { CloudStyle, Clouds } from './clouds';
 import { Fog } from './fog';
+import { GlassDrops } from './glass';
 import { Lightning } from './lightning';
 import { Rain, Snow } from './precipitation';
 import { DEFAULT_SCENE, cloudCover, precipitationLevel } from './scene-params';
@@ -8,6 +9,8 @@ import { SceneParams, hex, mixRgb } from './scene-types';
 import { Palette, drawSky, horizonGlow, makeShade, mixPalette, skyPalette } from './sky';
 
 const OVERCAST_OR_FOG = [3, 45, 48];
+/** Freezing drizzle and freezing rain: rain with a few ice pellets mixed in. */
+const FREEZING = [56, 57, 66, 67];
 
 /** How much sunrise or sunset colours the clouds by day. */
 const cloudGlow = (p: SceneParams): number => (p.isNight ? 0 : horizonGlow(p.arc, 0.12));
@@ -43,6 +46,7 @@ export class SceneEngine {
   readonly clouds = new Clouds();
   readonly rain = new Rain();
   readonly snow = new Snow();
+  readonly glass = new GlassDrops();
   readonly lightning = new Lightning();
   readonly fog = new Fog();
 
@@ -76,7 +80,7 @@ export class SceneEngine {
     this.w = w;
     this.h = h;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const layer of [this.sun, this.moon, this.stars, this.clouds, this.rain, this.snow, this.lightning, this.fog]) {
+    for (const layer of [this.sun, this.moon, this.stars, this.clouds, this.rain, this.snow, this.glass, this.lightning, this.fog]) {
       layer.resize(w, h);
     }
     this.shade = makeShade(this.ctx, w, h);
@@ -117,6 +121,7 @@ export class SceneEngine {
     this.sun.snap();
     this.moon.snap();
     this.stars.snap();
+    this.snow.settle();
     this.applyWeatherOpacity();
   }
 
@@ -145,6 +150,7 @@ export class SceneEngine {
     this.clouds.update(dt);
     this.rain.update(dt);
     this.snow.update(dt);
+    this.glass.update(dt);
     this.lightning.update(dt);
     this.fog.update(dt);
     this.render();
@@ -168,11 +174,15 @@ export class SceneEngine {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     }
+    // On the "window" in front of everything: frost at the edges, raindrops on the glass.
+    this.snow.drawFrost(ctx);
+    this.glass.draw(ctx);
   }
 
   private applyWeatherOpacity(): void {
     const o = this.weatherOpacity;
-    this.clouds.opacity = this.rain.opacity = this.snow.opacity = this.lightning.opacity = this.fog.opacity = o;
+    this.clouds.opacity = this.rain.opacity = this.snow.opacity = this.glass.opacity = o;
+    this.lightning.opacity = this.fog.opacity = o;
   }
 
   /** The sun, moon and stars move smoothly to match the new weather and time of day. */
@@ -190,9 +200,12 @@ export class SceneEngine {
   private configureWeather(p: SceneParams): void {
     const level = precipitationLevel(p.code);
     const snowing = p.theme === 'snow';
+    const freezing = FREEZING.includes(p.code);
+    const rainLevel = snowing ? 0 : level;
     this.clouds.configure(cloudCover(p.code), cloudStyle(p), p.windKmh);
-    this.rain.configure(snowing ? 0 : level, p.windKmh, p.isNight);
-    this.snow.configure(snowing ? Math.max(level, 1) : 0, p.windKmh, p.isNight);
+    this.rain.configure(rainLevel, p.windKmh, p.isNight);
+    this.snow.configure(snowing ? Math.max(level, 1) : freezing ? 1 : 0, p.windKmh, p.isNight, freezing);
+    this.glass.configure(rainLevel, p.isNight);
     this.lightning.configure(p.theme === 'thunder');
     this.fog.configure(p.theme === 'fog', p.isNight);
   }

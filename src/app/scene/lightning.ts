@@ -98,6 +98,16 @@ export class Lightning {
     const a = this.brightness(b.age) * this.opacity * (0.5 + 0.5 * b.nearness);
     if (a < 0.01) return;
     ctx.save();
+    // The clouds around the top of the bolt light up from inside.
+    const [cx, cy] = b.main[Math.min(2, b.main.length - 1)];
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, this.w * 0.45);
+    glow.addColorStop(0, `rgba(215, 225, 255, ${0.55 * a})`);
+    glow.addColorStop(0.4, `rgba(180, 195, 255, ${0.18 * a})`);
+    glow.addColorStop(1, 'rgba(180, 195, 255, 0)');
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.shadowColor = 'rgba(170, 190, 255, 0.9)';

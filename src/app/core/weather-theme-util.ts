@@ -1,4 +1,4 @@
-import type { DayForecast, ForecastResponse, WeatherTheme } from './weather.models';
+import type { DayForecast, ForecastResponse, HourForecast, WeatherTheme } from './weather.models';
 
 /** The animated scene for a WMO weather code, ignoring the time of day. */
 function sceneForCode(code: number): Exclude<WeatherTheme, 'night'> {
@@ -6,11 +6,11 @@ function sceneForCode(code: number): Exclude<WeatherTheme, 'night'> {
   if ([1, 2, 3].includes(code)) return 'cloudy';
   if ([45, 48].includes(code)) return 'fog';
 
-  // drizzle/rain/showers
-  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return 'rain';
+  // drizzle, rain and showers, including freezing drizzle and freezing rain (they fall as rain)
+  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'rain';
 
-  // freezing drizzle/rain + snow
-  if ([56, 57, 66, 67, 71, 73, 75, 77, 85, 86].includes(code)) return 'snow';
+  // snowfall, snow grains and snow showers
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return 'snow';
 
   // thunderstorms
   if ([95, 96, 99].includes(code)) return 'thunder';
@@ -62,18 +62,26 @@ export function weatherLabel(code: number): string {
   return map[code] ?? 'Unknown';
 }
 
-/** A small daytime icon for a WMO weather code, used on the forecast cards. */
-export function weatherIcon(code: number): string {
-  if (code === 0) return '☀️';
-  if (code === 1) return '🌤️';
-  if (code === 2) return '⛅';
-  if (code === 3) return '☁️';
-  if (code === 45 || code === 48) return '🌫️';
-  if ((code >= 51 && code <= 57) || (code >= 80 && code <= 82)) return '🌦️';
-  if (code >= 61 && code <= 67) return '🌧️';
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '🌨️';
-  if (code >= 95 && code <= 99) return '⛈️';
-  return '🌡️';
+/** The animated Meteocons icon for a WMO weather code, by day or by night. */
+export function weatherIcon(code: number, isDay = true): string {
+  const dn = isDay ? 'day' : 'night';
+  let name: string;
+  if (code === 0) name = `clear-${dn}`;
+  else if (code === 1 || code === 2) name = `partly-cloudy-${dn}`;
+  else if (code === 3) name = `overcast-${dn}`;
+  else if (code === 45 || code === 48) name = `fog-${dn}`;
+  else if (code === 51) name = `partly-cloudy-${dn}-drizzle`;
+  else if (code === 53 || code === 55) name = 'drizzle';
+  else if ([56, 57, 66, 67].includes(code)) name = 'sleet';
+  else if (code === 61 || code === 63 || code === 65) name = 'rain';
+  else if ([71, 73, 75].includes(code)) name = 'snow';
+  else if (code === 77) name = 'snowflake';
+  else if (code >= 80 && code <= 82) name = `partly-cloudy-${dn}-rain`;
+  else if (code === 85 || code === 86) name = `partly-cloudy-${dn}-snow`;
+  else if (code === 95) name = `thunderstorms-${dn}-rain`;
+  else if (code === 96 || code === 99) name = 'hail';
+  else name = 'not-available';
+  return `icons/${name}.svg`;
 }
 
 /**
@@ -97,21 +105,60 @@ export function shortDate(isoDate: string): string {
   return parseCalendarDate(isoDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-function degrees(value: number | null | undefined): string {
-  return value == null ? '–' : `${Math.round(value)}°`;
+/** "7:47 AM" from a local time such as "2026-12-20T07:47", read as written (no time-zone shift). */
+export function clockTime(isoLocal: string | undefined): string {
+  const match = /T(\d{2}):(\d{2})/.exec(isoLocal ?? '');
+  if (!match) return '–';
+  const h = Number(match[1]);
+  return `${h % 12 || 12}:${match[2]} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-/** Turns Open-Meteo's daily arrays into one display-ready card per day. */
+/** "Sat, Dec 20" from a local time such as "2026-12-20T00:15". */
+export function longDate(isoLocal: string): string {
+  return parseCalendarDate(isoLocal.slice(0, 10)).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+/** Turns Open-Meteo's daily arrays into one display-ready row per day. */
 export function buildDays(daily: ForecastResponse['daily']): DayForecast[] {
   return daily.time.map((isoDate, i) => {
     const code = daily.weather_code[i];
     return {
       dayName: dayName(isoDate, i),
       date: shortDate(isoDate),
+      code,
       icon: weatherIcon(code),
       label: weatherLabel(code),
-      hi: degrees(daily.temperature_2m_max[i]),
-      lo: degrees(daily.temperature_2m_min[i]),
+      hiC: daily.temperature_2m_max[i] ?? null,
+      loC: daily.temperature_2m_min[i] ?? null,
+      precip: daily.precipitation_probability_max?.[i] ?? null,
+    };
+  });
+}
+
+/** Where the current hour sits in the hourly arrays (0 if it can't be found). */
+export function currentHourIndex(f: ForecastResponse): number {
+  const hour = f.current.time.slice(0, 13); // "2026-12-20T00"
+  const i = f.hourly.time.findIndex((t) => t.startsWith(hour));
+  return Math.max(i, 0);
+}
+
+/** The next 24 hours, starting with the current one. */
+export function buildHours(f: ForecastResponse, count = 24): HourForecast[] {
+  const start = currentHourIndex(f);
+  const h = f.hourly;
+  return h.time.slice(start, start + count).map((time, j) => {
+    const i = start + j;
+    const hour = Number(time.slice(11, 13));
+    return {
+      label: j === 0 ? 'Now' : `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`,
+      code: h.weather_code[i],
+      icon: weatherIcon(h.weather_code[i], h.is_day[i] !== 0),
+      tempC: h.temperature_2m[i],
+      precip: h.precipitation_probability[i] ?? 0,
     };
   });
 }

@@ -1,94 +1,388 @@
-<app-weather-scene [params]="scene"></app-weather-scene>
+<app-weather-scene [params]="scene" />
 
-<div class="shell">
-  <header class="top">
-    <div>
-      <h1>What Is My Weather</h1>
-      <p>{{ status }}</p>
+<div class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-4 pb-6 pt-4 text-white sm:px-6 lg:gap-8 lg:pt-6">
+  <!-- ─── Top bar ─────────────────────────────────────────────────────────── -->
+  <header class="relative z-20 flex flex-wrap items-center gap-3 animate-fade">
+    <div class="flex items-center gap-1.5 text-shadow-sm">
+      <img src="icons/partly-cloudy-day.svg" alt="" class="-my-2 size-11" />
+      <span class="text-lg font-semibold tracking-tight max-sm:sr-only">What Is My Weather</span>
     </div>
 
-    <div class="actions">
+    <div class="relative order-last basis-full sm:order-none sm:mx-4 sm:min-w-0 sm:flex-1 sm:basis-0 lg:mx-10">
+      <svg class="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-white/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        type="text"
+        role="combobox"
+        aria-label="Search for a city"
+        aria-autocomplete="list"
+        aria-controls="city-list"
+        [attr.aria-expanded]="dropdownOpen()"
+        [attr.aria-activedescendant]="dropdownOpen() && activeIndex >= 0 ? 'city-' + activeIndex : null"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Search for a city"
+        class="glass w-full rounded-2xl py-3 pl-10 pr-10 text-[15px] outline-none transition placeholder:text-white/60 focus:bg-slate-900/55 focus:ring-2 focus:ring-white/35"
+        [ngModel]="cityQuery"
+        (ngModelChange)="onQueryChange($event)"
+        (focus)="searchFocused = true"
+        (blur)="searchFocused = false"
+        (keydown)="onSearchKey($event)"
+      />
+      @if (loading) {
+        <span class="absolute right-3.5 top-1/2 z-10 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-white/25 border-t-white" aria-hidden="true"></span>
+      }
+
+      @if (dropdownOpen()) {
+        <div
+          id="city-list"
+          role="listbox"
+          aria-label="Places"
+          class="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-white/15 bg-slate-900/85 p-1.5 shadow-2xl backdrop-blur-xl animate-fade"
+          (mousedown)="$event.preventDefault()"
+        >
+          @if (listHeading()) {
+            <div class="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/50">{{ listHeading() }}</div>
+          }
+          @for (s of listItems(); track s.lat + ',' + s.lon; let i = $index) {
+            <div
+              role="option"
+              [id]="'city-' + i"
+              [attr.aria-selected]="i === activeIndex"
+              class="group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition-colors"
+              [class]="i === activeIndex ? 'bg-white/12' : ''"
+              (click)="choose(s)"
+              (mouseenter)="activeIndex = i"
+            >
+              <svg class="size-4 shrink-0 text-white/55" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                @if (showingRecents()) {
+                  <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                } @else {
+                  <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" />
+                }
+              </svg>
+              <div class="min-w-0 flex-1">
+                <div class="truncate font-medium">{{ s.name }}</div>
+                @if (s.subtitle) {
+                  <div class="truncate text-xs text-white/60">{{ s.subtitle }}</div>
+                }
+              </div>
+              @if (showingRecents()) {
+                <button
+                  type="button"
+                  class="rounded-full p-1.5 text-white/50 opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+                  [attr.aria-label]="'Remove ' + s.name + ' from recent places'"
+                  (click)="removeRecent(s, $event)"
+                >
+                  <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="ml-auto flex items-center gap-2 sm:ml-0">
+      <div class="glass flex rounded-full p-1 text-sm font-medium" role="group" aria-label="Temperature units">
+        <button
+          type="button"
+          class="rounded-full px-3 py-1.5 transition"
+          [class]="units === 'metric' ? 'bg-white text-slate-900 shadow' : 'text-white/80 hover:text-white'"
+          [attr.aria-pressed]="units === 'metric'"
+          (click)="setUnits('metric')"
+        >°C</button>
+        <button
+          type="button"
+          class="rounded-full px-3 py-1.5 transition"
+          [class]="units === 'imperial' ? 'bg-white text-slate-900 shadow' : 'text-white/80 hover:text-white'"
+          [attr.aria-pressed]="units === 'imperial'"
+          (click)="setUnits('imperial')"
+        >°F</button>
+      </div>
+
       <button
-        class="btn icon-btn"
         type="button"
-        (click)="toggleSound()"
+        class="glass grid size-11 place-items-center rounded-full transition hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white"
         aria-label="Weather sounds"
         [attr.aria-pressed]="soundOn"
         [title]="soundOn ? 'Turn weather sounds off' : 'Turn weather sounds on'"
+        (click)="toggleSound()"
       >
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <svg viewBox="0 0 24 24" class="size-5" aria-hidden="true">
           <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" />
-          <ng-container *ngIf="soundOn; else muted">
+          @if (soundOn) {
             <path d="M15.5 9a4.2 4.2 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
             <path d="M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </ng-container>
-          <ng-template #muted>
+          } @else {
             <path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </ng-template>
+          }
         </svg>
       </button>
-      <button class="btn" type="button" (click)="useMyLocation()" [disabled]="loading">Use my location</button>
+
+      <button
+        type="button"
+        class="glass grid size-11 place-items-center rounded-full transition hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
+        aria-label="Use my location"
+        title="Use my location"
+        [disabled]="loading"
+        (click)="useMyLocation()"
+      >
+        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2" fill="currentColor" />
+        </svg>
+      </button>
     </div>
   </header>
 
-  <main class="card">
-    <div class="search">
-      <input
-        [ngModel]="cityQuery"
-        (ngModelChange)="onQueryChange($event)"
-        placeholder="Search city (e.g., Kitchener, Toronto)"
-        [disabled]="loading"
-      />
+  <p class="sr-only" aria-live="polite">{{ status }}</p>
 
-      <div class="suggestions" *ngIf="suggestions.length">
-        <button class="sug" *ngFor="let s of suggestions" (click)="useSuggestion(s)">
-          <div class="name">{{ s.name }}</div>
-          <div class="sub">{{ s.subtitle }}</div>
-        </button>
-      </div>
+  @if (error) {
+    <div class="glass mx-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm animate-rise" role="alert">
+      <svg class="size-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5M12 16v.5" /></svg>
+      {{ error }}
     </div>
+  }
 
-    <section *ngIf="forecast as f; else empty" class="current">
-      <div class="left">
-        <div class="temp">{{ temp() }}</div>
-        <div class="desc">{{ label() }}</div>
-        <div class="meta">
-          <span>Feels like: {{ feelsLike() }}</span>
-          <span>Wind: {{ wind() }}</span>
-          <span>Timezone: {{ f.timezone }}</span>
-        </div>
-      </div>
-
-      <div class="right">
-        <div class="location-box">
-          <div class="location-label">Location</div>
-          <div class="location-name">{{ selectedPlace?.name }}</div>
-          <div class="location-subtitle" *ngIf="selectedPlace?.subtitle">{{ selectedPlace?.subtitle }}</div>
-        </div>
-      </div>
-    </section>
-
-    <section *ngIf="days.length" class="forecast">
-      <h3>Next days</h3>
-      <div class="grid">
-        <div class="day" *ngFor="let d of days">
-          <div class="day-head">
-            <span class="day-name">{{ d.dayName }}</span>
-            <span class="date">{{ d.date }}</span>
+  @for (v of view; track v.id) {
+    @let f = v.forecast;
+    <main class="flex flex-col gap-6 lg:gap-8">
+      <!-- ─── Current weather ──────────────────────────────────────────────── -->
+      <section class="grid items-end gap-6 lg:grid-cols-[1fr_minmax(0,24rem)]">
+        <div class="animate-rise">
+          <p class="text-sm font-medium text-white/80 text-shadow-sm">{{ localDate() }} · {{ localTime() }}</p>
+          <h1 class="mt-1 text-4xl font-semibold tracking-tight text-shadow-md sm:text-5xl">{{ placeName() }}</h1>
+          @if (selectedPlace?.subtitle) {
+            <p class="mt-0.5 text-white/75 text-shadow-sm">{{ selectedPlace?.subtitle }}</p>
+          }
+          <div class="mt-3 flex items-center">
+            <span class="text-[6.5rem] font-extralight leading-none tracking-tighter text-shadow-md sm:text-[8.5rem]">{{ t(f.current.temperature_2m) }}</span>
+            <img [src]="heroIcon()" alt="" class="-ml-2 size-32 drop-shadow-[0_10px_25px_rgba(0,0,0,0.25)] sm:size-44" />
           </div>
-          <div class="day-icon" aria-hidden="true">{{ d.icon }}</div>
-          <div class="day-cond">{{ d.label }}</div>
-          <div class="day-temps">
-            <span class="hi">H: {{ d.hi }}</span>
-            <span class="lo">L: {{ d.lo }}</span>
-          </div>
+          <p class="text-2xl font-medium text-shadow-sm">{{ label() }}</p>
+          <p class="mt-1 text-white/85 text-shadow-sm">
+            H {{ t(today()?.hiC) }} · L {{ t(today()?.loC) }} · Feels like {{ t(f.current.apparent_temperature) }}
+          </p>
         </div>
+
+        @if (insight) {
+          <div class="glass rounded-3xl p-5 animate-rise [animation-delay:100ms]" [class.snow-cap]="snowing()">
+            <div class="flex items-start gap-3">
+              <img [src]="insight.icon" alt="" class="-m-1 size-12 shrink-0" />
+              <div>
+                <p class="text-[15px] font-medium leading-snug">{{ insight.text }}</p>
+                <p class="mt-1 text-sm text-white/70">{{ tomorrowNote() }}</p>
+              </div>
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- ─── Next 24 hours ────────────────────────────────────────────────── -->
+      @if (hours.length && spark) {
+        <section class="glass rounded-3xl py-4 animate-rise [animation-delay:160ms]" [class.snow-cap]="snowing()" aria-labelledby="hourly-title">
+          <h2 id="hourly-title" class="mb-2 flex items-center gap-2 px-5 text-xs font-semibold uppercase tracking-wider text-white/60">
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+            Next 24 hours
+          </h2>
+          <div class="no-scrollbar overflow-x-auto px-2" tabindex="0" aria-label="Hourly forecast, scrolls sideways">
+            <div class="relative" [style.width.px]="spark.width">
+              <div class="flex">
+                @for (h of hours; track $index) {
+                  <div class="flex shrink-0 flex-col items-center" [style.width.px]="hourCol">
+                    <span class="text-xs font-medium" [class]="$first ? 'text-white' : 'text-white/70'">{{ h.label }}</span>
+                    <img [src]="h.icon" alt="" class="size-12" [attr.title]="h.precip + '% chance of precipitation'" />
+                    <span class="h-4 text-[11px] font-semibold text-sky-200">{{ h.precip >= 20 ? h.precip + '%' : '' }}</span>
+                  </div>
+                }
+              </div>
+              <svg class="block overflow-visible" [attr.width]="spark.width" [attr.height]="spark.height" aria-hidden="true">
+                <defs>
+                  <linearGradient id="hour-fill" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stop-color="#fff" stop-opacity="0.28" />
+                    <stop offset="1" stop-color="#fff" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path [attr.d]="spark.area" fill="url(#hour-fill)" />
+                <path [attr.d]="spark.line" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="2" stroke-linecap="round" />
+                @for (p of spark.points; track $index) {
+                  <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3" fill="#fff" />
+                  <text [attr.x]="p.x" [attr.y]="p.y - 8" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">{{ t(p.c) }}</text>
+                }
+              </svg>
+            </div>
+          </div>
+        </section>
+      }
+
+      <div class="grid gap-6 lg:grid-cols-12 lg:gap-8">
+        <!-- ─── 7 days ─────────────────────────────────────────────────────── -->
+        <section class="glass rounded-3xl p-5 animate-rise [animation-delay:220ms] lg:col-span-5" [class.snow-cap]="snowing()" aria-labelledby="days-title">
+          <h2 id="days-title" class="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+            {{ days.length }}-day forecast
+          </h2>
+          <ul>
+            @for (d of days; track d.date; let first = $first) {
+              <li class="grid grid-cols-[3.25rem_3rem_1fr] items-center gap-2 border-t border-white/10 py-2 first:border-0 sm:grid-cols-[4rem_3.25rem_1fr]">
+                <div>
+                  <div class="font-medium">{{ d.dayName }}</div>
+                  <div class="text-[11px] text-white/55">{{ d.date }}</div>
+                </div>
+                <div class="flex flex-col items-center">
+                  <img [src]="d.icon" [alt]="d.label" [title]="d.label" class="-my-1 size-11" />
+                  <span class="h-3.5 text-[11px] font-semibold leading-none text-sky-200">{{ d.precip != null && d.precip >= 20 ? d.precip + '%' : '' }}</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="w-9 text-right text-white/60 tabular-nums">{{ t(d.loC) }}</span>
+                  <div class="relative h-1.5 flex-1 rounded-full bg-white/15">
+                    <div class="absolute inset-y-0 rounded-full" [style.left.%]="barLeft(d)" [style.width.%]="barWidth(d)" [style.background]="barGradient(d)"></div>
+                    @if (first) {
+                      <div class="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900/40 bg-white" [style.left.%]="nowMarker()" title="Now"></div>
+                    }
+                  </div>
+                  <span class="w-9 font-medium tabular-nums">{{ t(d.hiC) }}</span>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <!-- ─── Details ────────────────────────────────────────────────────── -->
+        <section class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:col-span-7" aria-label="Current conditions">
+          <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:260ms]">
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/thermometer.svg" alt="" class="-m-1.5 size-7" />Feels like</h3>
+            <p class="mt-2 text-3xl font-light">{{ t(f.current.apparent_temperature) }}</p>
+            <p class="mt-auto pt-2 text-xs text-white/70">{{ feelsNote() }}</p>
+          </div>
+
+          <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:300ms]">
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/humidity.svg" alt="" class="-m-1.5 size-7" />Humidity</h3>
+            <p class="mt-2 text-3xl font-light">{{ f.current.relative_humidity_2m }}%</p>
+            <div class="mt-3 h-1.5 rounded-full bg-white/15">
+              <div class="h-full rounded-full bg-linear-to-r from-sky-300 to-blue-400" [style.width.%]="f.current.relative_humidity_2m"></div>
+            </div>
+            <p class="mt-auto pt-2 text-xs text-white/70">{{ humidityNote() }}</p>
+          </div>
+
+          <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:340ms]">
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/wind.svg" alt="" class="-m-1.5 size-7" />Wind</h3>
+            <div class="mt-2 flex items-center gap-3">
+              <div class="relative grid size-14 shrink-0 place-items-center rounded-full border border-white/25">
+                <span class="absolute top-0.5 text-[9px] font-semibold text-white/60">N</span>
+                <svg class="size-7 transition-transform duration-700" [style.transform]="'rotate(' + (f.current.wind_direction_10m + 180) + 'deg)'" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3l4.5 11L12 12l-4.5 2L12 3z" fill="#fff" />
+                  <path d="M12 12v9" stroke="#fff" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+              </div>
+              <div>
+                <p class="text-xl font-light leading-tight">{{ speed(f.current.wind_speed_10m) }}</p>
+                <p class="text-xs text-white/70">from the {{ windFrom() }}</p>
+              </div>
+            </div>
+            <p class="mt-auto pt-2 text-xs text-white/70">Gusts up to {{ speed(f.current.wind_gusts_10m) }}</p>
+          </div>
+
+          <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:380ms]">
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/uv-index.svg" alt="" class="-m-1.5 size-7" />UV index</h3>
+            <p class="mt-2 text-3xl font-light">{{ uvNow() | number: '1.0-0' }} <span class="text-base font-normal">{{ uvLabel() }}</span></p>
+            <div class="relative mt-3 h-1.5 rounded-full bg-linear-to-r from-green-400 via-yellow-300 via-45% to-fuchsia-500">
+              <div class="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900/40 bg-white" [style.left.%]="(uvNow() > 11 ? 11 : uvNow()) / 11 * 100"></div>
+            </div>
+            <p class="mt-auto pt-2 text-xs text-white/70">Peak {{ uvMax() | number: '1.0-0' }} today. {{ uvAdvice() }}</p>
+          </div>
+
+          <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:420ms]">
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/mist.svg" alt="" class="-m-1.5 size-7" />Visibility</h3>
+            <p class="mt-2 text-3xl font-light">{{ visibility() }}</p>
+            <p class="mt-auto pt-2 text-xs text-white/70">{{ visibilityNote() }}</p>
+          </div>
+
+          <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:460ms]">
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/barometer.svg" alt="" class="-m-1.5 size-7" />Pressure</h3>
+            <p class="mt-2 text-3xl font-light">{{ f.current.surface_pressure | number: '1.0-0' }} <span class="text-base font-normal">hPa</span></p>
+            <p class="mt-auto pt-2 text-xs text-white/70">{{ pressureNote() }}</p>
+          </div>
+
+          <div class="glass col-span-2 flex items-center gap-4 rounded-3xl p-4 animate-rise [animation-delay:500ms] sm:col-span-3 sm:gap-8 sm:px-6">
+            <div class="min-w-0 flex-1">
+              <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/sunrise.svg" alt="" class="-m-1.5 size-7" />Sunrise & sunset</h3>
+              <div class="mt-2 flex gap-5 whitespace-nowrap sm:gap-6">
+                <div><p class="text-xs text-white/60">Sunrise</p><p class="text-lg font-light sm:text-xl">{{ sunrise() }}</p></div>
+                <div><p class="text-xs text-white/60">Sunset</p><p class="text-lg font-light sm:text-xl">{{ sunset() }}</p></div>
+              </div>
+              @if (sun) {
+                <p class="mt-1 text-xs text-white/70">{{ sun.daylight }}</p>
+              }
+            </div>
+            <svg viewBox="0 0 200 96" class="w-28 shrink-0 sm:w-52" aria-hidden="true">
+              <defs>
+                <linearGradient id="sun-arc" x1="0" x2="1">
+                  <stop offset="0" stop-color="#fdba74" />
+                  <stop offset="0.5" stop-color="#fde047" />
+                  <stop offset="1" stop-color="#fb923c" />
+                </linearGradient>
+              </defs>
+              <path d="M8 86h184" stroke="#fff" stroke-opacity="0.3" stroke-width="1" />
+              <path d="M20 86A80 72 0 0 1 180 86" fill="none" stroke="url(#sun-arc)" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round" />
+              @if (sunPoint(); as p) {
+                <circle [attr.cx]="p.x" [attr.cy]="p.y" r="13" fill="#fde047" fill-opacity="0.25" />
+                <circle [attr.cx]="p.x" [attr.cy]="p.y" r="7" fill="#fde047" />
+              } @else {
+                <circle cx="100" cy="86" r="5" fill="#cbd5e1" fill-opacity="0.6" />
+              }
+            </svg>
+          </div>
+        </section>
       </div>
-    </section>
+    </main>
+  } @empty {
+    @if (loading) {
+      <!-- Loading placeholders -->
+      <main class="flex flex-col gap-6 lg:gap-8" aria-hidden="true">
+        <div class="space-y-3">
+          <div class="h-4 w-48 animate-pulse rounded-full bg-white/20"></div>
+          <div class="h-12 w-64 animate-pulse rounded-2xl bg-white/20"></div>
+          <div class="h-28 w-56 animate-pulse rounded-3xl bg-white/15"></div>
+        </div>
+        <div class="h-44 animate-pulse rounded-3xl bg-white/15"></div>
+        <div class="grid gap-6 lg:grid-cols-12">
+          <div class="h-96 animate-pulse rounded-3xl bg-white/15 lg:col-span-5"></div>
+          <div class="h-96 animate-pulse rounded-3xl bg-white/15 lg:col-span-7"></div>
+        </div>
+      </main>
+    } @else {
+      <!-- Welcome -->
+      <main class="flex flex-1 flex-col items-center justify-center py-10 text-center">
+        <img src="icons/partly-cloudy-day-rain.svg" alt="" class="size-40 animate-rise" />
+        <h1 class="mt-2 text-4xl font-semibold tracking-tight text-shadow-md animate-rise [animation-delay:80ms] sm:text-5xl">
+          The weather, brought to life
+        </h1>
+        <p class="mt-3 max-w-md text-lg text-white/85 text-shadow-sm animate-rise [animation-delay:140ms]">
+          Search for any city and watch the sky change to match: rain, snow, storms, fog, sunrise and starry nights.
+        </p>
+        <div class="mt-6 flex flex-wrap justify-center gap-2 animate-rise [animation-delay:200ms]">
+          @for (p of popular; track p.name) {
+            <button type="button" class="glass rounded-full px-4 py-2 text-sm font-medium transition hover:-translate-y-0.5 hover:bg-slate-900/50" (click)="choose(p)">
+              {{ p.name }}
+            </button>
+          }
+        </div>
+        <button
+          type="button"
+          class="mt-4 flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-lg transition hover:-translate-y-0.5 animate-rise [animation-delay:260ms]"
+          (click)="useMyLocation()"
+        >
+          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="6.5" /></svg>
+          Use my location
+        </button>
+      </main>
+    }
+  }
 
-    <ng-template #empty>
-      <div class="empty">Search a city or use your location to see animated weather.</div>
-    </ng-template>
-  </main>
-
+  <footer class="mt-auto pt-4 text-center text-xs text-white/60 text-shadow-sm">
+    Weather data by <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
+    · Animated icons by <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://github.com/basmilius/weather-icons" target="_blank" rel="noopener">Meteocons</a>
+  </footer>
 </div>

@@ -1,29 +1,36 @@
 # What Is My Weather
 
-Current weather and a 7-day forecast for any city, on an animated background that changes with the sky.
+The weather for any city, on an animated sky that matches it: rain when it's raining, snow when it's snowing, storms, fog, sunrise and starry nights.
 
 **Live:** https://weather-animated.vercel.app
 
 ## Features
 
-- **City search** with suggestions as you type, or **Use my location** to use the browser's location.
-- **Current conditions:** temperature, what it feels like, wind speed and the local time zone.
-- **7-day forecast:** a card for each day with the weekday, an icon, the condition, and the high and low.
+- **City search** with suggestions as you type (arrow keys and Enter work too), **recent places**, popular picks, and **Use my location**.
+- **Remembers you:** the last city opens again on your next visit, along with your choice of °C or °F.
+- **Current weather:** the local date and time, temperature, condition, today's high and low, and what it feels like.
+- **A heads-up on rain and snow**, such as "Rain likely around 4 PM (70% chance)" or "Snow easing around 1 AM", and how tomorrow compares with today.
+- **Next 24 hours:** an animated icon, the chance of rain and a temperature curve for each hour.
+- **7-day forecast** with a coloured bar for each day's temperature range and a marker for right now.
+- **Details:** feels like, humidity, wind (with a compass and gusts), UV index, visibility, pressure, and sunrise and sunset with the sun's position on its arc.
+- **°C / °F toggle** that switches temperatures, wind speed and distances.
+- **Refreshes itself** every 15 minutes while the page is open.
 - **An animated sky drawn on a canvas** that follows the real weather:
-  - Puffy, shaded clouds that drift with the wind, more of them on cloudier days.
-  - Slanted rain with splashes, drifting snow, and rain or snow that gets heavier when the forecast says so.
-  - Branching lightning with a sky flash, and layers of rolling fog.
-  - The sun moves across the sky from sunrise to sunset. The sky and clouds turn warm near dawn and dusk.
-  - At night there are stars, the odd shooting star, and the moon in its actual phase. Rain, snow, storms and fog keep their animation after dark.
-  - The weather cross-fades when you pick another city.
-  - With "reduce motion" turned on in your system settings, the sky is still.
-- **Weather sounds** (speaker button, off until you turn it on): rain and dripping, wind that rises with wind speed, thunder that follows each lightning strike (sooner and louder when it's close), birds on dry days, crickets on warm nights and an owl on cooler ones. All of it is made in the browser with the Web Audio API: there are no audio files.
-- **Real day and night:** the app goes by the place's actual sunrise and sunset, not fixed hours.
+  - **Rain** slants with the wind, sweeps across in sheets, splashes with little ripples, and beads up on the "window" in front of you; big drops run down the glass and collect smaller ones.
+  - **Snow** falls as soft flakes and six-armed crystals that spin and swirl in gusts, with big out-of-focus flakes up close. It slowly piles up along the bottom of the screen, frost creeps in from the edges, and snow settles on top of the panels.
+  - **Freezing rain** falls as rain with ice pellets mixed in.
+  - **Thunderstorms** have branching lightning that lights up the clouds from inside, with a sky flash.
+  - Puffy, shaded **clouds** drift with the wind, and **fog** rolls past in layers.
+  - The **sun** moves from sunrise to sunset, and the sky turns warm near dawn and dusk. At **night** there are stars, the odd shooting star, and the moon in its actual phase.
+  - The weather cross-fades when you pick another city. With "reduce motion" turned on in your system settings, the sky stays still.
+- **Weather sounds** (speaker button, off until you turn it on): rain, wind that rises with wind speed, thunder after each lightning strike, birds by day, crickets or an owl at night. All made in the browser with the Web Audio API, with no audio files.
 
 ## Tech
 
-- [Angular 19](https://angular.dev) (standalone components), TypeScript and SCSS
-- Canvas 2D for the animated sky, and the Web Audio API for sound: no extra libraries
+- [Angular 19](https://angular.dev) (standalone components) and TypeScript
+- [Tailwind CSS 4](https://tailwindcss.com) for the layout and the frosted-glass look
+- [Meteocons](https://github.com/basmilius/weather-icons) animated weather icons (MIT)
+- Canvas 2D for the animated sky and the Web Audio API for sound
 - [Open-Meteo](https://open-meteo.com) for the forecast and city search: free, no API key needed
 - Deployed on [Vercel](https://vercel.com)
 
@@ -44,7 +51,7 @@ Then open http://localhost:4200. The page reloads when you save a file.
 npm run build
 ```
 
-The production build goes to `dist/weather-animated/browser`.
+The production build goes to `dist/weather-animated/browser`. The weather icons are copied from `node_modules` into `icons/` at build time.
 
 ## Tests
 
@@ -61,16 +68,23 @@ CHROME_BIN=/path/to/chromium npx ng test --watch=false --browsers=ChromeHeadless
 ## Project layout
 
 ```
-src/app/
-  app.component.*                  Page layout, search and the sound button
-  core/weather.service.ts          Open-Meteo forecast and city search calls
-  core/weather.models.ts           API response and view types
-  core/weather-theme-util.ts       Weather codes → scene, label, icon; forecast cards
-  scene/weather-scene.component.ts The canvas behind the page and its animation loop
-  scene/scene-engine.ts            Puts the layers together and fades between weathers
-  scene/sky.ts, celestial.ts       Sky colours; sun, moon (with phase) and stars
-  scene/clouds.ts, precipitation.ts, lightning.ts, fog.ts
+src/
+  styles.css                       Tailwind, the frosted-glass panels and the snow on top of them
+  app/
+    app.component.*                The page: search, current weather, hourly, 7 days, details
+    core/weather.service.ts        Open-Meteo forecast and city search calls
+    core/weather.models.ts         API response and view types
+    core/weather-theme-util.ts     Weather codes → scene, label, icon; daily and hourly rows
+    core/insights.ts               Rain and snow heads-up, temperature curve, sun position, colours
+    core/units.ts                  °C/°F, km/h/mph, compass points, UV levels
+    core/settings.service.ts       Units and recent places, kept in the browser
+    scene/weather-scene.component.ts  The canvas behind the page and its animation loop
+    scene/scene-engine.ts          Puts the layers together and fades between weathers
+    scene/sky.ts, celestial.ts     Sky colours; sun, moon (with phase) and stars
+    scene/clouds.ts, precipitation.ts, glass.ts, lightning.ts, fog.ts
                                    The weather layers
-  scene/scene-params.ts            Forecast → scene: sun/moon position, moon phase, rain strength
-  scene/ambient-sound.service.ts   The generated weather sounds
+    scene/scene-params.ts          Forecast → scene: sun/moon position, moon phase, rain strength
+    scene/ambient-sound.service.ts The generated weather sounds
 ```
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
