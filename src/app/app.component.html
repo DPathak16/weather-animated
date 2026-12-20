@@ -250,6 +250,35 @@
   @for (v of view; track v.id) {
     @let f = v.forecast;
     <main class="flex flex-col gap-6 lg:gap-8">
+      <!-- ─── Official warnings ──────────────────────────────────────────── -->
+      @if (alerts.length) {
+        <section class="flex flex-col gap-2 animate-rise" aria-label="Weather warnings">
+          @for (a of alerts.slice(0, 4); track a.title + a.area; let i = $index) {
+            <div class="rounded-2xl border-l-4 p-3 pl-4 shadow-lg backdrop-blur-xl" [class]="alertClass(a)" role="alert">
+              <button
+                type="button"
+                class="flex w-full items-start gap-3 text-left"
+                [attr.aria-expanded]="openAlert === i"
+                (click)="openAlert = openAlert === i ? null : i"
+              >
+                <svg class="mt-0.5 size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5Z" /><path d="M12 10v4.5M12 17.5v.01" /></svg>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold">{{ a.title }} <span class="font-normal text-white/75">{{ alertUntil(a) }}</span></span>
+                  <span class="block truncate text-xs text-white/70">{{ a.area }} · {{ a.source }}</span>
+                </span>
+                <svg class="mt-1 size-4 shrink-0 text-white/70 transition-transform" [class.rotate-180]="openAlert === i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+              @if (openAlert === i && a.text) {
+                <p class="mt-2 whitespace-pre-line pl-8 text-sm text-white/85">{{ a.text }}</p>
+              }
+            </div>
+          }
+          @if (alerts.length > 4) {
+            <p class="text-xs text-white/70">{{ alerts.length - 4 }} more warnings in force here.</p>
+          }
+        </section>
+      }
+
       <!-- ─── Current weather ──────────────────────────────────────────────── -->
       <section class="grid items-end gap-6 lg:grid-cols-[1fr_minmax(0,24rem)]">
         <div class="animate-rise">

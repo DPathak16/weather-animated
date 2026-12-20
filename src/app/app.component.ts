@@ -9,6 +9,8 @@ import { LightWindow, MoonPanel, lightWindows, moonPanel } from './core/almanac'
 import { Nowcast, nowcast } from './core/nowcast';
 import { Activity, WearAdvice, goodDayFor, whatToWear } from './core/advice';
 import { Normal, normalFor, versusNormal } from './core/normals';
+import { WeatherAlert } from './core/alerts';
+import { localIso } from './core/almanac';
 import { KpEntry, auroraStrength, kpAt } from './core/aurora';
 import { POPULAR_PLACES_LIST } from './core/places';
 import { drawShareCard } from './core/share-card';
@@ -36,6 +38,7 @@ import {
   clockTime,
   currentHourIndex,
   dayStartIndex,
+  longDate,
   longDayName,
   weatherIcon,
   weatherLabel,
@@ -105,6 +108,10 @@ export class AppComponent implements OnDestroy {
     { key: 'wildlife', label: 'Birds, crickets and owls' },
     { key: 'thunder', label: 'Thunder' },
   ];
+  /** Official warnings in force at the place (US and Canada). */
+  alerts: WeatherAlert[] = [];
+  /** Which warning is opened up to show its full text. */
+  openAlert: number | null = null;
   /** Geomagnetic activity from NOAA, for the northern lights. */
   private kp: KpEntry[] = [];
   /** A short note after sharing, such as "Picture saved". */
@@ -357,6 +364,16 @@ export class AppComponent implements OnDestroy {
     this.loading = !quiet;
     this.error = '';
     if (!quiet) this.status = `Loading the weather for ${place.name}…`;
+
+    // Official warnings: refreshed with the forecast.
+    if (!quiet) {
+      this.alerts = [];
+      this.openAlert = null;
+    }
+    this.weather
+      .getAlerts(place.lat, place.lon)
+      .pipe(catchError(() => of<WeatherAlert[]>([])), takeUntil(this.request$), takeUntil(this.destroy$))
+      .subscribe((list) => (this.alerts = list));
 
     // The ten-year averages only change with the place, so they load once per place.
     if (!quiet) {
@@ -1046,6 +1063,25 @@ export class AppComponent implements OnDestroy {
   sunset(): string {
     return clockTime(this.forecast?.daily.sunset?.[0]);
   }
+  /** When a warning ends, in the place's time: "until 6:00 PM", or "until Mon 6:00 PM". */
+  alertUntil(a: WeatherAlert): string {
+    const f = this.forecast;
+    if (a.until == null || f?.utc_offset_seconds == null) return '';
+    const local = localIso(a.until, f.utc_offset_seconds);
+    const sameDay = local.slice(0, 10) === f.current.time.slice(0, 10);
+    const day = sameDay ? '' : `${longDate(local).split(',')[0]} `;
+    return `until ${day}${clockTime(local)}`;
+  }
+
+  alertClass(a: WeatherAlert): string {
+    return {
+      extreme: 'border-rose-400 bg-rose-950/55',
+      severe: 'border-orange-400 bg-orange-950/50',
+      moderate: 'border-amber-300 bg-amber-950/45',
+      minor: 'border-sky-300 bg-slate-900/50',
+    }[a.severity];
+  }
+
   /** "4° warmer than usual for this time of year." */
   normalNote(): string {
     return versusNormal(this.days[0]?.hiC, this.normal, this.units);

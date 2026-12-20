@@ -415,6 +415,51 @@ describe('AppComponent', () => {
     expect(plan.textContent).toContain('Too cool');
   });
 
+  it('shows official warnings from both countries’ services near the border, most serious first', () => {
+    create();
+    loadToronto(71, 1);
+    const nws = http.expectOne((r) => r.url.startsWith('https://api.weather.gov/alerts/active'));
+    expect(nws.request.url).toContain('point=43.7000,-79.4000');
+    const eccc = http.expectOne((r) => r.url.startsWith('https://api.weather.gc.ca/collections/weather-alerts/items'));
+    expect(eccc.request.params.get('bbox')).toBe('-79.4200,43.6800,-79.3800,43.7200');
+    nws.flush({ features: [] });
+    eccc.flush({
+      features: [
+        { properties: { alert_name_en: 'special weather statement', alert_type: 'statement', feature_name_en: 'City of Toronto', status_en: 'issued', alert_text_en: 'Slippery roads.' } },
+        {
+          properties: {
+            alert_name_en: 'snowfall warning',
+            alert_type: 'warning',
+            feature_name_en: 'City of Toronto',
+            status_en: 'issued',
+            alert_text_en: 'Heavy snow tonight.',
+            // 6 PM in Toronto the next day: the forecast is for Saturday the 19th.
+            event_end_datetime: '2026-12-20T23:00:00Z',
+          },
+        },
+      ],
+    });
+    fixture.detectChanges();
+    const alerts = Array.from(el().querySelectorAll('[aria-label="Weather warnings"] [role="alert"]'));
+    expect(alerts.length).toBe(2);
+    expect(alerts[0].textContent).toContain('Snowfall warning');
+    expect(alerts[0].textContent).toContain('until Sun 6:00 PM');
+    expect(alerts[0].textContent).toContain('City of Toronto · Environment Canada');
+    expect(alerts[0].textContent).not.toContain('Heavy snow tonight.');
+    alerts[0].querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(el().querySelector('[aria-label="Weather warnings"]')!.textContent).toContain('Heavy snow tonight.');
+  });
+
+  it('shows no warnings section where there are none', () => {
+    create();
+    loadToronto(0, 1);
+    http.expectOne((r) => r.url.startsWith('https://api.weather.gov')).flush({ features: [] });
+    http.expectOne((r) => r.url.startsWith('https://api.weather.gc.ca')).flush({ features: [] });
+    fixture.detectChanges();
+    expect(el().querySelector('[aria-label="Weather warnings"]')).toBeNull();
+  });
+
   it('puts the temperature and place in the browser tab', () => {
     create();
     fixture.detectChanges();

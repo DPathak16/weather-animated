@@ -1,7 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of } from 'rxjs';
 
+import { EcccResponse, NwsResponse, WeatherAlert, fromEccc, fromNws, inCanadaArea, inUsArea, sortAlerts } from './alerts';
 import { KpEntry } from './aurora';
 import { ArchiveResponse } from './normals';
 import {
@@ -91,6 +92,34 @@ export class WeatherService {
       .set('daily', 'temperature_2m_max,temperature_2m_min')
       .set('timezone', 'auto');
     return this.http.get<ArchiveResponse>(this.archiveUrl, { params });
+  }
+
+  /**
+   * Official warnings in force at a place: from the US National Weather Service and Environment
+   * Canada. Elsewhere there's no free service to ask, so the list is empty.
+   */
+  getAlerts(lat: number, lon: number): Observable<WeatherAlert[]> {
+    const asks: Observable<WeatherAlert[]>[] = [];
+    if (inUsArea(lat, lon)) {
+      asks.push(
+        this.http
+          .get<NwsResponse>(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`)
+          .pipe(map(fromNws), catchError(() => of([]))),
+      );
+    }
+    if (inCanadaArea(lat, lon)) {
+      const d = 0.02;
+      const bbox = [lon - d, lat - d, lon + d, lat + d].map((v) => v.toFixed(4)).join(',');
+      asks.push(
+        this.http
+          .get<EcccResponse>('https://api.weather.gc.ca/collections/weather-alerts/items', {
+            params: new HttpParams().set('f', 'json').set('skipGeometry', 'true').set('limit', '50').set('bbox', bbox),
+          })
+          .pipe(map(fromEccc), catchError(() => of([]))),
+      );
+    }
+    if (!asks.length) return of([]);
+    return forkJoin(asks).pipe(map((lists) => sortAlerts(lists.flat())));
   }
 
   /** NOAA's geomagnetic activity (Kp) for the past week and the next three days, for the northern lights. */
