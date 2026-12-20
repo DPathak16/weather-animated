@@ -109,6 +109,8 @@ export interface ForecastResponse {
   hourly: {
     time: string[];
     temperature_2m: number[];
+    /** "Feels like" temperature; older cached forecasts may not have it. */
+    apparent_temperature?: number[];
     precipitation_probability: number[];
     weather_code: number[];
     is_day: number[];

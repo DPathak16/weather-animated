@@ -6,6 +6,8 @@ import { Subject, catchError, debounceTime, distinctUntilChanged, interval, of, 
 import { AirView, buildAirView } from './core/air-quality';
 import { LightWindow, MoonPanel, lightWindows, moonPanel } from './core/almanac';
 import { Nowcast, nowcast } from './core/nowcast';
+import { Activity, WearAdvice, goodDayFor, whatToWear } from './core/advice';
+import { Normal, normalFor, versusNormal } from './core/normals';
 import { Insight, Sparkline, SunInfo, precipInsight, sparkline, sunInfo, tempColor } from './core/insights';
 import { SettingsService, samePlace } from './core/settings.service';
 import {
@@ -93,6 +95,9 @@ export class AppComponent implements OnDestroy {
   light: LightWindow[] = [];
   /** Rain or snow in the next 2 hours, quarter hour by quarter hour. */
   rainSoon: Nowcast | null = null;
+  /** The usual high and low for today, from the last ten years; null until it loads. */
+  normal: Normal | null = null;
+  wear: WearAdvice | null = null;
   /** The coldest low and warmest high of the week, for the temperature bars. */
   weekMin = 0;
   weekMax = 0;
@@ -304,6 +309,18 @@ export class AppComponent implements OnDestroy {
     this.error = '';
     if (!quiet) this.status = `Loading the weather for ${place.name}…`;
 
+    // The ten-year averages only change with the place, so they load once per place.
+    if (!quiet) {
+      this.normal = null;
+      this.weather
+        .getArchive(place.lat, place.lon)
+        .pipe(catchError(() => of(null)), takeUntil(this.request$), takeUntil(this.destroy$))
+        .subscribe((archive) => {
+          const today = this.forecast?.daily.time[0] ?? new Date().toISOString().slice(0, 10);
+          this.normal = archive ? normalFor(archive, today) : null;
+        });
+    }
+
     // Air quality loads alongside the forecast; whichever arrives first waits for the other, so
     // the panel never shows one city's air next to another city's forecast.
     let forecastShown = false;
@@ -359,6 +376,7 @@ export class AppComponent implements OnDestroy {
     this.moon = moonPanel(data, at);
     this.light = lightWindows(data, at);
     this.rainSoon = nowcast(data);
+    this.wear = whatToWear(data);
     const lows = this.days.map((d) => d.loC).filter((v): v is number => v != null);
     const highs = this.days.map((d) => d.hiC).filter((v): v is number => v != null);
     this.weekMin = Math.min(...lows, data.current.temperature_2m);
@@ -893,6 +911,30 @@ export class AppComponent implements OnDestroy {
   sunset(): string {
     return clockTime(this.forecast?.daily.sunset?.[0]);
   }
+  /** "4° warmer than usual for this time of year." */
+  normalNote(): string {
+    return versusNormal(this.days[0]?.hiC, this.normal, this.units);
+  }
+
+  /** Running, cycling, beach and stargazing, rated for the coming hours. */
+  activities(): Activity[] {
+    if (!this.forecast) return [];
+    return goodDayFor(this.forecast, this.units, {
+      aqi: this.airView?.aqi ?? null,
+      moonLit: this.moon?.lit ?? null,
+      moonUp: (this.moon?.view.altitude ?? -1) > 0 || this.moon?.rise != null,
+    });
+  }
+
+  ratingClass(r: Activity['rating']): string {
+    return {
+      Great: 'bg-emerald-300/90 text-emerald-950',
+      Good: 'bg-lime-200/90 text-lime-950',
+      Fair: 'bg-amber-200/90 text-amber-950',
+      Poor: 'bg-rose-300/90 text-rose-950',
+    }[r];
+  }
+
   moonImage(): string {
     return this.moon ? moonIcon(this.moon.view) : '';
   }

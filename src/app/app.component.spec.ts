@@ -9,6 +9,10 @@ import { FixtureOptions, makeAirQuality, makeForecast } from './testing/forecast
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
+/** Requests for extras (averages, warnings, space weather, radar) that most tests leave unanswered. */
+const isExtra = (url: string) =>
+  url.startsWith(ARCHIVE_URL) || /weather\.gov|weather\.gc\.ca|swpc\.noaa\.gov|rainviewer/.test(url);
 const TORONTO = { name: 'Toronto', subtitle: 'Ontario, Canada', lat: 43.7, lon: -79.4 };
 const TOKYO = { name: 'Tokyo', subtitle: 'Japan', lat: 35.69, lon: 139.69 };
 const KEYS = ['wa.units', 'wa.recents', 'wa.favorites'];
@@ -35,6 +39,7 @@ describe('AppComponent', () => {
   });
 
   afterEach(() => {
+    http.match((r) => isExtra(r.url));
     http.verify();
     KEYS.forEach((k) => localStorage.removeItem(k));
   });
@@ -382,6 +387,32 @@ describe('AppComponent', () => {
     airReq().flush(makeAirQuality());
     fixture.detectChanges();
     expect(el().textContent).not.toContain('You’re offline');
+  });
+
+  it('compares today with the usual weather, and plans the day', () => {
+    create();
+    loadToronto(3, 0);
+    const archive = http.expectOne((r) => r.url === ARCHIVE_URL);
+    expect(archive.request.params.get('daily')).toBe('temperature_2m_max,temperature_2m_min');
+    const days: string[] = [];
+    for (let y = 2016; y <= 2025; y++) for (let d = 10; d <= 28; d++) days.push(`${y}-12-${d}`);
+    archive.flush({
+      daily: { time: days, temperature_2m_max: days.map(() => -2.4), temperature_2m_min: days.map(() => -8) },
+    });
+    fixture.detectChanges();
+    // Today's high is 1.2°, the usual -2.4°.
+    expect(el().textContent).toContain('4° warmer than usual for this time of year.');
+    app.setUnits('imperial');
+    fixture.detectChanges();
+    expect(el().textContent).toContain('6° warmer than usual for this time of year.');
+    app.setUnits('metric');
+    fixture.detectChanges();
+
+    const plan = el().querySelector('[aria-labelledby="plan-title"]')!;
+    expect(plan.textContent).toContain('Warm coat, hat and gloves');
+    const names = Array.from(plan.querySelectorAll('li p.font-medium')).map((p) => p.textContent);
+    expect(names).toEqual(['Running', 'Cycling', 'Beach', 'Stargazing']);
+    expect(plan.textContent).toContain('Too cool');
   });
 
   // ─── Full-screen sky ─────────────────────────────────────────────────────
