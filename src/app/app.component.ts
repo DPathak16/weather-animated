@@ -412,7 +412,7 @@ export class AppComponent implements OnDestroy {
       this.openAlert = null;
     }
     this.weather
-      .getAlerts(place.lat, place.lon)
+      .getAlerts(place.lat, place.lon, place.country)
       .pipe(catchError(() => of<WeatherAlert[]>([])), takeUntil(this.request$), takeUntil(this.destroy$))
       .subscribe((list) => (this.alerts = list));
 
@@ -844,6 +844,8 @@ export class AppComponent implements OnDestroy {
     if (!this.forecast) return;
     this.backToNow();
     this.ambient = true;
+    // The page behind stays put, with no scrollbar showing past the sky.
+    document.documentElement.style.overflow = 'hidden';
     this.wakeAmbient();
     this.now = Date.now();
     try {
@@ -862,6 +864,7 @@ export class AppComponent implements OnDestroy {
   exitAmbient() {
     if (!this.ambient) return;
     this.ambient = false;
+    document.documentElement.style.overflow = '';
     clearTimeout(this.ambientTimer);
     this.wakeLock?.release().catch(() => undefined);
     this.wakeLock = null;

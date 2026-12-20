@@ -49,6 +49,19 @@ export interface EcccResponse {
 export const inUsArea = (lat: number, lon: number) => lat >= 17.5 && lat <= 72 && lon >= -180 && lon <= -64.5;
 export const inCanadaArea = (lat: number, lon: number) => lat >= 41.6 && lat <= 84 && lon >= -141.1 && lon <= -52.5;
 
+/** The US and the territories the National Weather Service issues warnings for. */
+const NWS_COUNTRIES = new Set(['US', 'PR', 'GU', 'VI', 'AS', 'MP']);
+
+/**
+ * Which warning services cover a place. With its country known, just that country's;
+ * otherwise ("My location", places saved before countries were kept) by the rough map
+ * boxes, which overlap along the border, so both get asked there.
+ */
+export function alertServices(lat: number, lon: number, country?: string): { nws: boolean; eccc: boolean } {
+  if (country) return { nws: NWS_COUNTRIES.has(country), eccc: country === 'CA' };
+  return { nws: inUsArea(lat, lon), eccc: inCanadaArea(lat, lon) };
+}
+
 const RANK: Record<WeatherAlert['severity'], number> = { extreme: 0, severe: 1, moderate: 2, minor: 3 };
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

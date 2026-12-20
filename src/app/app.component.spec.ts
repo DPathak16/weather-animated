@@ -467,6 +467,18 @@ describe('AppComponent', () => {
     expect(el().querySelector('[aria-label="Map of rain and snow around Toronto"]')).not.toBeNull();
   });
 
+  it('asks only Canada’s service for a Canadian city found by search', () => {
+    create();
+    app.choose({ ...TORONTO, country: 'CA' });
+    forecastReq().flush(makeForecast({ code: 0, isDay: 1 }));
+    airReq().flush(makeAirQuality());
+    expect(http.match((r) => r.url.startsWith('https://api.weather.gov')).length).toBe(0);
+    http.expectOne((r) => r.url.startsWith('https://api.weather.gc.ca')).flush({ features: [] });
+    // The country is kept with saved places.
+    app.toggleSaved();
+    expect(JSON.parse(localStorage.getItem('wa.favorites')!)[0].country).toBe('CA');
+  });
+
   it('shows no warnings section where there are none', () => {
     create();
     loadToronto(0, 1);
@@ -499,7 +511,8 @@ describe('AppComponent', () => {
     await new Promise((r) => setTimeout(r, 300));
     const search = http.expectOne((r) => r.url.includes('geocoding'));
     expect(search.request.params.get('language')).toBe('es');
-    search.flush({ results: [] });
+    search.flush({ results: [{ name: 'Londres', admin1: 'Inglaterra', country: 'Reino Unido', country_code: 'GB', latitude: 51.5, longitude: -0.13 }] });
+    expect(app.suggestions).toEqual([{ name: 'Londres', subtitle: 'Inglaterra, Reino Unido', lat: 51.5, lon: -0.13, country: 'GB' }]);
 
     await app.setLanguage('en');
     fixture.detectChanges();
@@ -604,13 +617,15 @@ describe('AppComponent', () => {
       expect(dialog!.textContent).toContain('Clear sky');
       expect(app.clockParts().time).toMatch(/^\d{1,2}:\d{2}$/);
       expect(['AM', 'PM']).toContain(app.clockParts().period);
-      // The page underneath is hidden, so only the sky shows.
+      // The page underneath is hidden, so only the sky shows, with no scrollbar.
       expect(el().querySelector('div.invisible[aria-hidden="true"]')).not.toBeNull();
+      expect(document.documentElement.style.overflow).toBe('hidden');
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
       expect(app.ambient).toBeFalse();
       expect(el().querySelector('[role="dialog"]')).toBeNull();
+      expect(document.documentElement.style.overflow).toBe('');
     });
   });
 

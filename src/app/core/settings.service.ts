@@ -96,9 +96,7 @@ export class SettingsService {
     const saved = this.isFavorite(place);
     const next = saved
       ? this.favorites().filter((p) => !samePlace(p, place))
-      : [...this.favorites(), { name: place.name, subtitle: place.subtitle, lat: place.lat, lon: place.lon }].slice(
-          -MAX_FAVORITES,
-        );
+      : [...this.favorites(), ...this.validPlaces([place], 1)].slice(-MAX_FAVORITES);
     this.favorites.set(next);
     write(FAVORITES_KEY, next);
     return !saved;
@@ -111,7 +109,13 @@ export class SettingsService {
         (p): p is Suggestion =>
           !!p && typeof p.name === 'string' && typeof p.lat === 'number' && typeof p.lon === 'number',
       )
-      .map((p) => ({ name: p.name, subtitle: typeof p.subtitle === 'string' ? p.subtitle : '', lat: p.lat, lon: p.lon }))
+      .map((p) => ({
+        name: p.name,
+        subtitle: typeof p.subtitle === 'string' ? p.subtitle : '',
+        lat: p.lat,
+        lon: p.lon,
+        ...(typeof p.country === 'string' && /^[A-Z]{2}$/.test(p.country) ? { country: p.country } : {}),
+      }))
       .slice(0, max);
   }
 }

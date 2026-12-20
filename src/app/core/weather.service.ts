@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { catchError, forkJoin, map, Observable, of } from 'rxjs';
 
-import { EcccResponse, NwsResponse, WeatherAlert, fromEccc, fromNws, inCanadaArea, inUsArea, sortAlerts } from './alerts';
+import { alertServices, EcccResponse, fromEccc, fromNws, NwsResponse, sortAlerts, WeatherAlert } from './alerts';
 import { KpEntry } from './aurora';
 import { lang } from './i18n';
 import { ArchiveResponse } from './normals';
@@ -40,6 +40,7 @@ export class WeatherService {
           subtitle: [r.admin1, r.country].filter(Boolean).join(', '),
           lat: r.latitude,
           lon: r.longitude,
+          ...(r.country_code ? { country: r.country_code.toUpperCase() } : {}),
         }))
       )
     );
@@ -99,16 +100,17 @@ export class WeatherService {
    * Official warnings in force at a place: from the US National Weather Service and Environment
    * Canada. Elsewhere there's no free service to ask, so the list is empty.
    */
-  getAlerts(lat: number, lon: number): Observable<WeatherAlert[]> {
+  getAlerts(lat: number, lon: number, country?: string): Observable<WeatherAlert[]> {
     const asks: Observable<WeatherAlert[]>[] = [];
-    if (inUsArea(lat, lon)) {
+    const ask = alertServices(lat, lon, country);
+    if (ask.nws) {
       asks.push(
         this.http
           .get<NwsResponse>(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`)
           .pipe(map(fromNws), catchError(() => of([]))),
       );
     }
-    if (inCanadaArea(lat, lon)) {
+    if (ask.eccc) {
       const d = 0.02;
       const bbox = [lon - d, lat - d, lon + d, lat + d].map((v) => v.toFixed(4)).join(',');
       asks.push(

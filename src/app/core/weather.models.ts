@@ -33,7 +33,8 @@ export interface HourForecast {
   precip: number;
 }
 
-export type Suggestion = { name: string; subtitle: string; lat: number; lon: number };
+/** A place. `country` is its ISO code ("CA") when known: search results have it, "My location" doesn't. */
+export type Suggestion = { name: string; subtitle: string; lat: number; lon: number; country?: string };
 
 /** Just enough current weather for a saved-city chip. */
 export interface BriefWeather {
@@ -75,6 +76,7 @@ export interface GeoResult {
   results?: Array<{
     name: string;
     country?: string;
+    country_code?: string;
     admin1?: string;
     latitude: number;
     longitude: number;

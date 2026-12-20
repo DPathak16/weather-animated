@@ -1,4 +1,4 @@
-import { fromEccc, fromNws, inCanadaArea, inUsArea, sortAlerts } from './alerts';
+import { alertServices, fromEccc, fromNws, inCanadaArea, inUsArea, sortAlerts } from './alerts';
 
 describe('weather warnings', () => {
   it('knows which places each service covers', () => {
@@ -7,6 +7,15 @@ describe('weather warnings', () => {
     expect(inCanadaArea(43.65, -79.38)).toBeTrue(); // Toronto: both, near the border
     expect(inUsArea(51.51, -0.13)).toBeFalse(); // London: neither
     expect(inCanadaArea(51.51, -0.13)).toBeFalse();
+  });
+
+  it('asks only the place’s own country’s service when its country is known', () => {
+    expect(alertServices(43.65, -79.38, 'CA')).toEqual({ nws: false, eccc: true }); // Toronto
+    expect(alertServices(42.33, -83.05, 'US')).toEqual({ nws: true, eccc: false }); // Detroit
+    expect(alertServices(18.47, -66.11, 'PR')).toEqual({ nws: true, eccc: false }); // San Juan
+    expect(alertServices(51.51, -0.13, 'GB')).toEqual({ nws: false, eccc: false });
+    // Unknown country: both, near the border.
+    expect(alertServices(43.65, -79.38)).toEqual({ nws: true, eccc: true });
   });
 
   it('reads US National Weather Service alerts, leaving out tests and cancellations', () => {
