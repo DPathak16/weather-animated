@@ -47,5 +47,8 @@ export interface ForecastResponse {
     temperature_2m_max: number[];
     temperature_2m_min: number[];
     weather_code: number[];
+    /** Local times such as "2026-12-20T07:47"; can be missing near the poles. */
+    sunrise?: string[];
+    sunset?: string[];
   };
 }

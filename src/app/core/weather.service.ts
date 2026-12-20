@@ -35,7 +35,7 @@ export class WeatherService {
       .set('longitude', String(lon))
       .set('timezone', 'auto')
       .set('current', 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day')
-      .set('daily', 'temperature_2m_max,temperature_2m_min,weather_code');
+      .set('daily', 'temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset');
 
     return this.http.get<ForecastResponse>(this.forecastUrl, { params });
   }
