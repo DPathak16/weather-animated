@@ -1,7 +1,7 @@
 import type { ForecastResponse, WeatherTheme } from '../core/weather.models';
 import { soundMix } from './ambient-sound.service';
 import { SceneEngine } from './scene-engine';
-import { DEFAULT_SCENE, cloudCover, moonPhase, precipitationLevel, sceneParamsFrom, skyArc } from './scene-params';
+import { DEFAULT_SCENE, cloudCover, moonPhase, precipitationLevel, sceneParamsAt, sceneParamsFrom, skyArc } from './scene-params';
 import { SceneParams } from './scene-types';
 import { horizonGlow, skyPalette } from './sky';
 import { makeForecast } from '../testing/forecast-fixture';
@@ -60,6 +60,18 @@ describe('scene parameters', () => {
     const p = sceneParamsFrom(forecastAt('2026-12-19T20:00', 0, 63, 7), new Date(Date.UTC(2024, 0, 25, 17, 54)));
     expect(p).toEqual(jasmine.objectContaining({ theme: 'rain', isNight: true, code: 63, windKmh: 12, tempC: 7 }));
     expect(p.moonPhase).toBeCloseTo(0.5, 1);
+  });
+
+  it('builds the scene for any hour of the forecast, using that day’s sunrise and sunset', () => {
+    const f = makeForecast({ time: '2026-12-19T22:45', code: 3, hourlyCodes: (i) => (i >= 30 ? 73 : 3) });
+    // Hour 36 is noon on Dec 20 (sunrise 07:47, sunset 16:44), snowing.
+    const noon = sceneParamsAt(f, 36);
+    expect(noon).toEqual(jasmine.objectContaining({ theme: 'snow', isNight: false, code: 73, windKmh: 10 }));
+    expect(noon.arc).toBeCloseTo((12.5 * 60 - (7 * 60 + 47)) / (16 * 60 + 44 - (7 * 60 + 47)), 2);
+    // Hour 26 is 2 AM: night, still overcast.
+    expect(sceneParamsAt(f, 26)).toEqual(jasmine.objectContaining({ theme: 'cloudy', isNight: true, code: 3 }));
+    // Out-of-range indexes are clamped.
+    expect(sceneParamsAt(f, 999).code).toBe(73);
   });
 
   it('warms the sky near sunrise and sunset only', () => {

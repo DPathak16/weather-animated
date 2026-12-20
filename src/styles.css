@@ -94,3 +94,46 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The time-lapse slider: a white thumb on a track that fills up to it. */
+.range-sky {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    rgb(255 255 255 / 0.9) var(--fill, 0%),
+    rgb(255 255 255 / 0.22) var(--fill, 0%)
+  );
+  cursor: pointer;
+}
+.range-sky::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  transition: transform 0.15s;
+}
+.range-sky::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}
+.range-sky:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.range-sky:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 6px;
+}
+
+/* The US AQI colour scale from 0 to 300: good, moderate, unhealthy for some, unhealthy, very unhealthy. */
+.aqi-bar {
+  background: linear-gradient(90deg, #34d399 0%, #fde047 25%, #fb923c 42%, #ef4444 58%, #a855f7 80%, #9f1239 100%);
+}

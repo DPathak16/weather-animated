@@ -7,12 +7,15 @@ The weather for any city, on an animated sky that matches it: rain when it's rai
 ## Features
 
 - **City search** with suggestions as you type (arrow keys and Enter work too), **recent places**, popular picks, and **Use my location**.
+- **Saved cities:** tap the star next to a city's name to pin it. Your saved cities sit in a row under the search box with their current temperature and weather, loaded together in one request, and one tap switches to them.
 - **Remembers you:** the last city opens again on your next visit, along with your choice of °C or °F.
 - **Current weather:** the local date and time, temperature, condition, today's high and low, and what it feels like.
 - **A heads-up on rain and snow**, such as "Rain likely around 4 PM (70% chance)" or "Snow easing around 1 AM", and how tomorrow compares with today.
 - **Next 24 hours:** an animated icon, the chance of rain and a temperature curve for each hour.
+- **Sky time-lapse:** drag the slider, tap an hour or press **Play the day**, and the animated sky changes to that hour's weather: rain arriving, the sun setting, the stars coming out. The sounds follow along.
 - **7-day forecast** with a coloured bar for each day's temperature range and a marker for right now.
 - **Details:** feels like, humidity, wind (with a compass and gusts), UV index, visibility, pressure, and sunrise and sunset with the sun's position on its arc.
+- **Air quality:** the US Air Quality Index on a colour scale with what it means for you, fine dust (PM2.5, PM10), ozone and NO₂, a warning if the air gets worse later in the day, and pollen levels where there's a pollen forecast (Europe).
 - **°C / °F toggle** that switches temperatures, wind speed and distances.
 - **Refreshes itself** every 15 minutes while the page is open.
 - **An animated sky drawn on a canvas** that follows the real weather:
@@ -31,7 +34,7 @@ The weather for any city, on an animated sky that matches it: rain when it's rai
 - [Tailwind CSS 4](https://tailwindcss.com) for the layout and the frosted-glass look
 - [Meteocons](https://github.com/basmilius/weather-icons) animated weather icons (MIT)
 - Canvas 2D for the animated sky and the Web Audio API for sound
-- [Open-Meteo](https://open-meteo.com) for the forecast and city search: free, no API key needed
+- [Open-Meteo](https://open-meteo.com) for the forecast, air quality and city search: free, no API key needed
 - Deployed on [Vercel](https://vercel.com)
 
 ## Run it locally
@@ -76,14 +79,15 @@ src/
     core/weather.models.ts         API response and view types
     core/weather-theme-util.ts     Weather codes → scene, label, icon; daily and hourly rows
     core/insights.ts               Rain and snow heads-up, temperature curve, sun position, colours
+    core/air-quality.ts            AQI bands and advice, pollen levels, the air quality panel
     core/units.ts                  °C/°F, km/h/mph, compass points, UV levels
-    core/settings.service.ts       Units and recent places, kept in the browser
+    core/settings.service.ts       Units, recent places and saved cities, kept in the browser
     scene/weather-scene.component.ts  The canvas behind the page and its animation loop
     scene/scene-engine.ts          Puts the layers together and fades between weathers
     scene/sky.ts, celestial.ts     Sky colours; sun, moon (with phase) and stars
     scene/clouds.ts, precipitation.ts, glass.ts, lightning.ts, fog.ts
                                    The weather layers
-    scene/scene-params.ts          Forecast → scene: sun/moon position, moon phase, rain strength
+    scene/scene-params.ts          Forecast → scene for now or any hour: sun/moon position, moon phase, rain strength
     scene/ambient-sound.service.ts The generated weather sounds
 ```
 

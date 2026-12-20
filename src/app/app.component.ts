@@ -1,10 +1,11 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, OnDestroy } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subject, catchError, debounceTime, distinctUntilChanged, interval, of, switchMap, takeUntil } from 'rxjs';
 
+import { AirView, buildAirView } from './core/air-quality';
 import { Insight, Sparkline, SunInfo, precipInsight, sparkline, sunInfo, tempColor } from './core/insights';
-import { SettingsService } from './core/settings.service';
+import { SettingsService, samePlace } from './core/settings.service';
 import {
   Units,
   compassPoint,
@@ -17,10 +18,10 @@ import {
   uvLevel,
 } from './core/units';
 import { WeatherService } from './core/weather.service';
-import { DayForecast, ForecastResponse, HourForecast, Suggestion } from './core/weather.models';
+import { BriefWeather, DayForecast, ForecastResponse, HourForecast, Suggestion } from './core/weather.models';
 import { buildDays, buildHours, clockTime, currentHourIndex, weatherIcon, weatherLabel } from './core/weather-theme-util';
 import { AmbientSoundService } from './scene/ambient-sound.service';
-import { DEFAULT_SCENE, sceneParamsFrom } from './scene/scene-params';
+import { DEFAULT_SCENE, sceneParamsAt, sceneParamsFrom } from './scene/scene-params';
 import { SceneParams } from './scene/scene-types';
 import { WeatherSceneComponent } from './scene/weather-scene.component';
 
@@ -38,6 +39,10 @@ export const POPULAR_PLACES: Suggestion[] = [
 ];
 
 const REFRESH_MS = 15 * 60_000;
+/** How long the time-lapse stays on each hour. */
+export const PLAY_STEP_MS = 1500;
+
+const placeKey = (p: Suggestion) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 
 @Component({
   selector: 'app-root',
@@ -69,6 +74,19 @@ export class AppComponent implements OnDestroy {
   /** The coldest low and warmest high of the week, for the temperature bars. */
   weekMin = 0;
   weekMax = 0;
+  /** Where the 24-hour strip starts in the hourly arrays. */
+  private hourStart = 0;
+
+  /** The hour the sky is showing in the time-lapse (index into `hours`), or null for now. */
+  previewIndex: number | null = null;
+  playing = false;
+  private stopPlay$ = new Subject<void>();
+  @ViewChild('hourStrip') private hourStrip?: ElementRef<HTMLElement>;
+
+  /** The air quality panel; null when there's no air quality data for the place. */
+  airView: AirView | null = null;
+  /** Current weather for each saved city, by place key. */
+  favWeather = new Map<string, BriefWeather>();
 
   cityQuery = '';
   suggestions: Suggestion[] = [];
@@ -115,11 +133,13 @@ export class AppComponent implements OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => {
         if (this.selectedPlace && !this.loading) this.loadWeather(this.selectedPlace, true);
+        this.refreshFavorites();
       });
 
     // Pick up where the last visit left off.
     const last = this.settings.recents()[0];
     if (last) this.choose(last);
+    this.refreshFavorites();
   }
 
   // ─── Search ────────────────────────────────────────────────────────────────
@@ -243,6 +263,19 @@ export class AppComponent implements OnDestroy {
     this.error = '';
     if (!quiet) this.status = `Loading the weather for ${place.name}…`;
 
+    // Air quality loads alongside the forecast; whichever arrives first waits for the other, so
+    // the panel never shows one city's air next to another city's forecast.
+    let forecastShown = false;
+    let pendingAir: AirView | null | undefined;
+    this.weather
+      .getAirQuality(place.lat, place.lon)
+      .pipe(catchError(() => of(null)), takeUntil(this.request$), takeUntil(this.destroy$))
+      .subscribe((aq) => {
+        const view = aq ? buildAirView(aq) : null;
+        if (forecastShown) this.airView = view;
+        else pendingAir = view;
+      });
+
     this.weather
       .getForecast(place.lat, place.lon)
       .pipe(takeUntil(this.request$), takeUntil(this.destroy$))
@@ -251,6 +284,9 @@ export class AppComponent implements OnDestroy {
           this.selectedPlace = place;
           // "My location" isn't saved: it would be wrong the next time you're somewhere else.
           if (place.name !== 'My location') this.settings.addRecent(place);
+          forecastShown = true;
+          if (pendingAir !== undefined) this.airView = pendingAir;
+          else if (!quiet) this.airView = null;
           this.apply(data, quiet);
           this.status = `Showing the weather for ${place.name}: ${this.label()}, ${this.t(data.current.temperature_2m, true)}.`;
           this.loading = false;
@@ -281,8 +317,167 @@ export class AppComponent implements OnDestroy {
     const highs = this.days.map((d) => d.hiC).filter((v): v is number => v != null);
     this.weekMin = Math.min(...lows, data.current.temperature_2m);
     this.weekMax = Math.max(...highs, data.current.temperature_2m);
-    this.scene = sceneParamsFrom(data);
+    this.hourStart = currentHourIndex(data);
+    if (this.selectedPlace) this.favWeather.set(placeKey(this.selectedPlace), this.briefFrom(data));
+
+    // A refresh keeps the time-lapse where it is; a new place starts back at now.
+    if (!quiet) this.stopPlaying();
+    if (quiet && this.previewIndex != null) {
+      this.previewIndex = Math.min(this.previewIndex, this.hours.length - 1);
+      this.scene = sceneParamsAt(data, this.hourStart + this.previewIndex);
+    } else {
+      this.previewIndex = null;
+      this.scene = sceneParamsFrom(data);
+    }
     this.sound.setScene(this.scene);
+  }
+
+  private briefFrom(data: ForecastResponse): BriefWeather {
+    const c = data.current;
+    return { tempC: c.temperature_2m, code: c.weather_code, isDay: c.is_day !== 0 };
+  }
+
+  // ─── Sky time-lapse ────────────────────────────────────────────────────────
+
+  /** Shows the sky for one hour of the 24-hour forecast; 0 means now. */
+  previewAt(index: number) {
+    if (!this.forecast || !this.hours.length) return;
+    const i = Math.max(0, Math.min(Math.round(index), this.hours.length - 1));
+    if (i === 0) {
+      this.previewIndex = null;
+      this.scene = sceneParamsFrom(this.forecast);
+    } else {
+      this.previewIndex = i;
+      this.scene = sceneParamsAt(this.forecast, this.hourStart + i);
+    }
+    this.sound.setScene(this.scene);
+    this.scrollToHour(i);
+  }
+
+  onSlider(e: Event) {
+    this.stopPlaying();
+    this.previewAt(Number((e.target as HTMLInputElement).value));
+  }
+
+  /** Picks an hour by clicking its column. */
+  pickHour(index: number) {
+    this.stopPlaying();
+    this.previewAt(index);
+  }
+
+  backToNow() {
+    this.stopPlaying();
+    this.previewAt(0);
+  }
+
+  /** Plays through the next 24 hours, one hour every 1.5 s, and stops at the last one. */
+  togglePlay() {
+    if (this.playing) {
+      this.stopPlaying();
+      return;
+    }
+    if (!this.hours.length) return;
+    const last = this.hours.length - 1;
+    if ((this.previewIndex ?? 0) >= last) this.previewAt(0);
+    this.playing = true;
+    interval(PLAY_STEP_MS)
+      .pipe(takeUntil(this.stopPlay$), takeUntil(this.destroy$))
+      .subscribe(() => {
+        const next = (this.previewIndex ?? 0) + 1;
+        this.previewAt(next);
+        if (next >= last) this.stopPlaying();
+      });
+  }
+
+  private stopPlaying() {
+    if (!this.playing) return;
+    this.playing = false;
+    this.stopPlay$.next();
+  }
+
+  previewHour(): HourForecast | null {
+    return this.previewIndex == null ? null : (this.hours[this.previewIndex] ?? null);
+  }
+
+  /** Which column is highlighted: the previewed hour, or "Now". */
+  isShownHour(i: number): boolean {
+    return (this.previewIndex ?? 0) === i;
+  }
+
+  sliderFill(): number {
+    return this.hours.length > 1 ? ((this.previewIndex ?? 0) / (this.hours.length - 1)) * 100 : 0;
+  }
+
+  sliderText(): string {
+    const h = this.hours[this.previewIndex ?? 0];
+    return h ? `${h.label}: ${weatherLabel(h.code)}, ${this.t(h.tempC, true)}` : '';
+  }
+
+  labelFor(code: number): string {
+    return weatherLabel(code);
+  }
+
+  /** Keeps the shown hour in view in the sideways-scrolling strip, without moving the page. */
+  private scrollToHour(i: number) {
+    const strip = this.hourStrip?.nativeElement;
+    if (!strip) return;
+    const center = i * HOUR_COL + HOUR_COL / 2;
+    const left = Math.max(0, center - strip.clientWidth / 2);
+    if (typeof strip.scrollTo === 'function') strip.scrollTo({ left, behavior: 'smooth' });
+    else strip.scrollLeft = left;
+  }
+
+  // ─── Saved cities ──────────────────────────────────────────────────────────
+
+  canSave(): boolean {
+    return !!this.selectedPlace && this.selectedPlace.name !== 'My location';
+  }
+
+  isSaved(): boolean {
+    return !!this.selectedPlace && this.settings.isFavorite(this.selectedPlace);
+  }
+
+  toggleSaved() {
+    if (!this.selectedPlace || !this.canSave()) return;
+    const saved = this.settings.toggleFavorite(this.selectedPlace);
+    this.status = saved ? `Saved ${this.selectedPlace.name}.` : `Removed ${this.selectedPlace.name} from saved cities.`;
+    if (saved && this.forecast) this.favWeather.set(placeKey(this.selectedPlace), this.briefFrom(this.forecast));
+  }
+
+  removeSaved(place: Suggestion, e: Event) {
+    e.stopPropagation();
+    this.settings.toggleFavorite(place);
+    this.status = `Removed ${place.name} from saved cities.`;
+  }
+
+  isSelected(place: Suggestion): boolean {
+    return !!this.selectedPlace && samePlace(place, this.selectedPlace);
+  }
+
+  favBrief(place: Suggestion): BriefWeather | undefined {
+    return this.favWeather.get(placeKey(place));
+  }
+
+  favIcon(place: Suggestion): string {
+    const b = this.favBrief(place);
+    return b ? weatherIcon(b.code, b.isDay) : weatherIcon(-1);
+  }
+
+  /** Fetches the current weather for every saved city in one request. */
+  private refreshFavorites() {
+    const favs = this.settings.favorites();
+    if (!favs.length) return;
+    this.weather
+      .getCurrentFor(favs)
+      .pipe(catchError(() => of<BriefWeather[]>([])), takeUntil(this.destroy$))
+      .subscribe((list) => {
+        const next = new Map(this.favWeather);
+        favs.forEach((p, i) => {
+          // The city on screen already has fresher numbers from its full forecast.
+          if (list[i] && !this.isSelected(p)) next.set(placeKey(p), list[i]);
+        });
+        this.favWeather = next;
+      });
   }
 
   // ─── Display helpers ───────────────────────────────────────────────────────

@@ -1,14 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
-import { AppComponent } from './app.component';
+import { AppComponent, PLAY_STEP_MS } from './app.component';
 import { SettingsService } from './core/settings.service';
 import { AmbientSoundService } from './scene/ambient-sound.service';
-import { makeForecast } from './testing/forecast-fixture';
+import { FixtureOptions, makeAirQuality, makeForecast } from './testing/forecast-fixture';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const TORONTO = { name: 'Toronto', subtitle: 'Ontario, Canada', lat: 43.7, lon: -79.4 };
+const TOKYO = { name: 'Tokyo', subtitle: 'Japan', lat: 35.69, lon: 139.69 };
+const KEYS = ['wa.units', 'wa.recents', 'wa.favorites'];
 
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -24,8 +27,7 @@ describe('AppComponent', () => {
   }
 
   beforeEach(async () => {
-    localStorage.removeItem('wa.units');
-    localStorage.removeItem('wa.recents');
+    KEYS.forEach((k) => localStorage.removeItem(k));
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -34,19 +36,25 @@ describe('AppComponent', () => {
 
   afterEach(() => {
     http.verify();
-    localStorage.removeItem('wa.units');
-    localStorage.removeItem('wa.recents');
+    KEYS.forEach((k) => localStorage.removeItem(k));
   });
 
   const el = () => fixture.nativeElement as HTMLElement;
+  const forecastReq = () => http.expectOne((r) => r.url === FORECAST_URL && r.params.has('daily'));
+  const airReq = () => http.expectOne((r) => r.url === AIR_URL);
+  const savedReq = () => http.expectOne((r) => r.url === FORECAST_URL && !r.params.has('daily'));
+  const button = (text: string) =>
+    Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
 
-  function loadToronto(code: number, isDay: number) {
+  /** Picks Toronto and answers the forecast and air quality requests. */
+  function loadToronto(code: number, isDay: number, extra: FixtureOptions = {}, air = makeAirQuality()) {
     app.choose(TORONTO);
-    const req = http.expectOne((r) => r.url === FORECAST_URL);
+    const req = forecastReq();
     expect(req.request.params.get('current')).toContain('is_day');
-    expect(req.request.params.get('hourly')).toContain('precipitation_probability');
+    expect(req.request.params.get('hourly')).toContain('wind_speed_10m');
     expect(req.request.params.get('daily')).toContain('sunrise');
-    req.flush(makeForecast({ code, isDay }));
+    req.flush(makeForecast({ code, isDay, ...extra }));
+    airReq().flush(air);
     fixture.detectChanges();
   }
 
@@ -59,6 +67,7 @@ describe('AppComponent', () => {
     expect(el().querySelector('button[aria-label="Weather sounds"]')?.getAttribute('aria-pressed')).toBe('false');
     const picks = Array.from(el().querySelectorAll('main button')).map((b) => b.textContent?.trim());
     expect(picks).toContain('Tokyo');
+    expect(el().querySelector('nav[aria-label="Saved cities"]')).toBeNull();
   });
 
   it('shows the city, the temperature and the condition', () => {
@@ -98,8 +107,7 @@ describe('AppComponent', () => {
   it('switches every temperature and speed to °F and mph, and remembers it', () => {
     create();
     loadToronto(3, 1);
-    const fahrenheit = Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.trim() === '°F')!;
-    fahrenheit.click();
+    button('°F').click();
     fixture.detectChanges();
     expect(el().textContent).toContain('33°'); // 0.4 °C
     expect(el().textContent).toContain('12 mph'); // 19.8 km/h
@@ -118,9 +126,10 @@ describe('AppComponent', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     create();
-    const req = http.expectOne((r) => r.url === FORECAST_URL);
+    const req = forecastReq();
     expect(req.request.params.get('latitude')).toBe('43.7');
     req.flush(makeForecast());
+    airReq().flush(makeAirQuality());
     expect(app.selectedPlace?.name).toBe('Toronto');
   });
 
@@ -142,18 +151,210 @@ describe('AppComponent', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    const req = http.expectOne((r) => r.url === FORECAST_URL);
+    const req = forecastReq();
     expect(req.request.params.get('latitude')).toBe(String(app.popular[1].lat));
     req.flush(makeForecast());
+    airReq().flush(makeAirQuality());
   });
 
   it('shows a message when the weather fails to load', () => {
     create();
     app.choose(TORONTO);
-    http.expectOne((r) => r.url === FORECAST_URL).flush('down', { status: 503, statusText: 'Unavailable' });
+    forecastReq().flush('down', { status: 503, statusText: 'Unavailable' });
+    airReq().flush(makeAirQuality());
     fixture.detectChanges();
     expect(el().querySelector('[role="alert"]')?.textContent).toContain('Couldn’t load the weather');
+    expect(el().querySelector('[aria-labelledby="air-title"]')).toBeNull();
   });
+
+  // ─── Sky time-lapse ──────────────────────────────────────────────────────
+
+  describe('sky time-lapse', () => {
+    // Overcast now (22:45); rain from 2 AM (hour index 26, the 5th hour in the strip).
+    const rainLater: FixtureOptions = { hourlyCodes: (i) => (i >= 26 ? 63 : 3), hourlyPrecip: (i) => (i >= 26 ? 80 : 5) };
+
+    it('shows the sky for the hour you tap, and goes back to now', () => {
+      create();
+      loadToronto(3, 0, rainLater);
+      expect(app.scene.theme).toBe('cloudy');
+
+      const hours = el().querySelectorAll<HTMLButtonElement>('[aria-labelledby="hourly-title"] button[aria-label^="Show the sky"]');
+      expect(hours.length).toBe(24);
+      hours[4].click(); // 2 AM
+      fixture.detectChanges();
+      expect(app.previewIndex).toBe(4);
+      expect(app.scene.theme).toBe('rain');
+      expect(app.scene.isNight).toBeTrue();
+      expect(hours[4].getAttribute('aria-pressed')).toBe('true');
+      expect(el().textContent).toContain('The sky is showing 2 AM: Rain');
+
+      button('Back to now').click();
+      fixture.detectChanges();
+      expect(app.previewIndex).toBeNull();
+      expect(app.scene.theme).toBe('cloudy');
+      expect(el().textContent).not.toContain('The sky is showing');
+    });
+
+    it('follows the slider and tells the sound', () => {
+      create();
+      loadToronto(3, 0, rainLater);
+      const setScene = spyOn(sound, 'setScene').and.callThrough();
+      const slider = el().querySelector<HTMLInputElement>('input[type="range"]')!;
+      expect(slider.max).toBe('23');
+      slider.value = '12'; // 10 AM tomorrow: daytime rain
+      slider.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(app.scene).toEqual(jasmine.objectContaining({ theme: 'rain', isNight: false, code: 63 }));
+      expect(setScene).toHaveBeenCalledWith(app.scene);
+      expect(slider.getAttribute('aria-valuetext')).toContain('10 AM: Rain');
+    });
+
+    it('plays through the day one hour at a time and stops at the end', fakeAsync(() => {
+      // The fake clock would otherwise also run thousands of frames of the sky animation.
+      spyOn(window, 'requestAnimationFrame').and.returnValue(0);
+      create();
+      loadToronto(3, 0, rainLater);
+      button('Play the day').click();
+      fixture.detectChanges();
+      expect(app.playing).toBeTrue();
+
+      tick(PLAY_STEP_MS * 3);
+      expect(app.previewIndex).toBe(3);
+
+      tick(PLAY_STEP_MS * 30);
+      expect(app.previewIndex).toBe(23);
+      expect(app.playing).toBeFalse();
+      // Closing the page stops its clock and refresh timers, so the test ends with none pending.
+      fixture.destroy();
+      discardPeriodicTasks();
+    }));
+
+    it('starts back at now when you pick another city', () => {
+      create();
+      loadToronto(3, 0, rainLater);
+      app.pickHour(6);
+      loadToronto(0, 1);
+      expect(app.previewIndex).toBeNull();
+      expect(app.scene.theme).toBe('clear');
+    });
+  });
+
+  // ─── Air quality ─────────────────────────────────────────────────────────
+
+  describe('air quality', () => {
+    const panel = () => el().querySelector('[aria-labelledby="air-title"]');
+
+    it('shows the AQI, what it means and the pollutants', () => {
+      create();
+      loadToronto(3, 1);
+      expect(panel()?.textContent).toContain('42');
+      expect(panel()?.textContent).toContain('Good');
+      expect(panel()?.textContent).toContain('PM2.5');
+      expect(panel()?.textContent).toContain('54'); // ozone
+      // No pollen forecast outside Europe.
+      expect(panel()?.textContent).not.toContain('Pollen');
+    });
+
+    it('warns when the air gets worse later, and lists pollen where there is a forecast', () => {
+      create();
+      loadToronto(3, 1, {}, makeAirQuality({ aqi: 60, laterAqi: 120, pollen: true }));
+      expect(panel()?.textContent).toContain('Moderate');
+      expect(panel()?.textContent).toContain('Getting worse later: 120 (unhealthy for sensitive groups) around 4 PM.');
+      expect(panel()?.textContent).toContain('Birch · Moderate');
+      expect(panel()?.textContent).toContain('Grass · Low');
+    });
+
+    it('leaves the panel out when there is no air quality data, without breaking the page', () => {
+      create();
+      app.choose(TORONTO);
+      // The air quality answer arriving first must wait for the forecast.
+      airReq().flush('down', { status: 500, statusText: 'Error' });
+      forecastReq().flush(makeForecast());
+      fixture.detectChanges();
+      expect(panel()).toBeNull();
+      expect(el().querySelector('h1')?.textContent).toContain('Toronto');
+    });
+  });
+
+  // ─── Saved cities ────────────────────────────────────────────────────────
+
+  describe('saved cities', () => {
+    const star = () => el().querySelector<HTMLButtonElement>('button[aria-label^="Save"], button[aria-label$="saved cities"][aria-pressed]')!;
+    const chips = () => Array.from(el().querySelectorAll('nav[aria-label="Saved cities"] > div > button:first-child'));
+
+    it('saves the city with the star and shows it in the row with its temperature', () => {
+      create();
+      loadToronto(3, 1);
+      expect(star().getAttribute('aria-pressed')).toBe('false');
+      star().click();
+      fixture.detectChanges();
+
+      expect(star().getAttribute('aria-pressed')).toBe('true');
+      expect(JSON.parse(localStorage.getItem('wa.favorites')!)[0].name).toBe('Toronto');
+      const row = el().querySelector('nav[aria-label="Saved cities"]')!;
+      expect(row.textContent).toContain('Toronto');
+      expect(row.textContent).toContain('0°');
+      expect(row.querySelector('[aria-current="true"]')).not.toBeNull();
+
+      star().click();
+      fixture.detectChanges();
+      expect(el().querySelector('nav[aria-label="Saved cities"]')).toBeNull();
+    });
+
+    it('loads every saved city’s weather in one request on the next visit, and switches when you tap one', () => {
+      localStorage.setItem('wa.favorites', JSON.stringify([TORONTO, TOKYO]));
+      create();
+      const req: TestRequest = savedReq();
+      expect(req.request.params.get('latitude')).toBe('43.7000,35.6900');
+      expect(req.request.params.get('current')).toBe('temperature_2m,weather_code,is_day');
+      req.flush([
+        { current: { temperature_2m: -3.2, weather_code: 71, is_day: 0 } },
+        { current: { temperature_2m: 8.6, weather_code: 0, is_day: 1 } },
+      ]);
+      fixture.detectChanges();
+
+      const row = el().querySelector('nav[aria-label="Saved cities"]')!;
+      expect(row.textContent).toContain('Toronto');
+      expect(row.textContent).toContain('-3°');
+      expect(row.textContent).toContain('Tokyo');
+      expect(row.textContent).toContain('9°');
+      expect(row.querySelector('img[src="icons/snow.svg"]')).not.toBeNull();
+
+      (row.querySelectorAll('button')[2] as HTMLButtonElement).click(); // Tokyo's chip
+      const forecast = forecastReq();
+      expect(forecast.request.params.get('latitude')).toBe('35.69');
+      forecast.flush(makeForecast());
+      airReq().flush(makeAirQuality());
+      expect(app.selectedPlace?.name).toBe('Tokyo');
+    });
+
+    it('removes a city from the row with its × button', () => {
+      localStorage.setItem('wa.favorites', JSON.stringify([TORONTO, TOKYO]));
+      create();
+      savedReq().flush([
+        { current: { temperature_2m: 1, weather_code: 3, is_day: 1 } },
+        { current: { temperature_2m: 2, weather_code: 3, is_day: 1 } },
+      ]);
+      fixture.detectChanges();
+      el().querySelector<HTMLButtonElement>('button[aria-label="Remove Toronto from saved cities"]')!.click();
+      fixture.detectChanges();
+      const names = TestBed.inject(SettingsService).favorites().map((p) => p.name);
+      expect(names).toEqual(['Tokyo']);
+      expect(chips().length).toBe(1);
+    });
+
+    it('doesn’t offer to save “My location”', () => {
+      create();
+      app.choose({ name: 'My location', subtitle: '', lat: 1, lon: 2 });
+      forecastReq().flush(makeForecast());
+      airReq().flush(makeAirQuality());
+      fixture.detectChanges();
+      expect(app.canSave()).toBeFalse();
+      expect(el().querySelector('button[aria-label^="Save"]')).toBeNull();
+    });
+  });
+
+  // ─── Sound ───────────────────────────────────────────────────────────────
 
   it('turns sound on and off from the speaker button', async () => {
     create();

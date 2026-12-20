@@ -45,13 +45,19 @@ export function moonPhase(date: Date): number {
  * differences between them are right.
  */
 export function skyArc(f: ForecastResponse): number {
-  const now = Date.parse(f.current.time);
-  const rise = Date.parse(f.daily.sunrise?.[0] ?? '');
-  const set = Date.parse(f.daily.sunset?.[0] ?? '');
+  return skyArcAt(f.current.time, f.current.is_day !== 0, f.daily);
+}
+
+/** The same, for any local time in the forecast, using that day's sunrise and sunset. */
+export function skyArcAt(time: string, isDay: boolean, daily: ForecastResponse['daily']): number {
+  const day = Math.max(0, daily.time.indexOf(time.slice(0, 10)));
+  const now = Date.parse(time);
+  const rise = Date.parse(daily.sunrise?.[day] ?? '');
+  const set = Date.parse(daily.sunset?.[day] ?? '');
   if (![now, rise, set].every(Number.isFinite) || set <= rise) return DEFAULT_SCENE.arc;
 
   const dayLength = set - rise;
-  if (f.current.is_day !== 0) return clamp((now - rise) / dayLength, 0, 1);
+  if (isDay) return clamp((now - rise) / dayLength, 0, 1);
 
   const nightLength = 86_400_000 - dayLength;
   if (now >= set) return clamp((now - set) / nightLength, 0, 1);
@@ -68,5 +74,27 @@ export function sceneParamsFrom(f: ForecastResponse, now = new Date()): ScenePar
     tempC: f.current.temperature_2m,
     arc: skyArc(f),
     moonPhase: moonPhase(now),
+  };
+}
+
+/**
+ * The scene for one hour of the hourly forecast (by its index in the hourly arrays), for the
+ * time-lapse. Uses the middle of the hour so the sun and moon sit between the hour marks.
+ */
+export function sceneParamsAt(f: ForecastResponse, index: number, now = new Date()): SceneParams {
+  const h = f.hourly;
+  const i = clamp(Math.round(index), 0, h.time.length - 1);
+  const time = h.time[i].slice(0, 13) + ':30';
+  const isDay = h.is_day[i] !== 0;
+  const code = h.weather_code[i];
+  const hoursAhead = (Date.parse(time) - Date.parse(f.current.time)) / 3_600_000;
+  return {
+    theme: themeFromOpenMeteo(code, isDay),
+    isNight: !isDay,
+    code,
+    windKmh: h.wind_speed_10m?.[i] ?? f.current.wind_speed_10m,
+    tempC: h.temperature_2m[i],
+    arc: skyArcAt(time, isDay, f.daily),
+    moonPhase: moonPhase(new Date(now.getTime() + (Number.isFinite(hoursAhead) ? hoursAhead : 0) * 3_600_000)),
   };
 }

@@ -1,12 +1,22 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
-import { ForecastResponse, GeoResult, Suggestion } from './weather.models';
+import {
+  AirQualityResponse,
+  BriefWeather,
+  CurrentOnlyResponse,
+  ForecastResponse,
+  GeoResult,
+  Suggestion,
+} from './weather.models';
+
+const POLLEN = ['alder', 'birch', 'grass', 'mugwort', 'olive', 'ragweed'].map((p) => `${p}_pollen`).join(',');
 
 @Injectable({ providedIn: 'root' })
 export class WeatherService {
   private forecastUrl = 'https://api.open-meteo.com/v1/forecast';
   private geoUrl = 'https://geocoding-api.open-meteo.com/v1/search';
+  private airUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 
   constructor(private http: HttpClient) {}
 
@@ -39,12 +49,41 @@ export class WeatherService {
         'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,' +
           'wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,is_day',
       )
-      .set('hourly', 'temperature_2m,precipitation_probability,weather_code,is_day,uv_index,visibility')
+      .set('hourly', 'temperature_2m,precipitation_probability,weather_code,is_day,wind_speed_10m,uv_index,visibility')
       .set(
         'daily',
         'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,uv_index_max,sunrise,sunset',
       );
 
     return this.http.get<ForecastResponse>(this.forecastUrl, { params });
+  }
+
+  getAirQuality(lat: number, lon: number): Observable<AirQualityResponse> {
+    const params = new HttpParams()
+      .set('latitude', String(lat))
+      .set('longitude', String(lon))
+      .set('timezone', 'auto')
+      .set('current', `us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,${POLLEN}`)
+      .set('hourly', 'us_aqi')
+      .set('forecast_days', '2');
+    return this.http.get<AirQualityResponse>(this.airUrl, { params });
+  }
+
+  /** The current weather at several places in one request, in the order given. */
+  getCurrentFor(places: { lat: number; lon: number }[]): Observable<BriefWeather[]> {
+    const params = new HttpParams()
+      .set('latitude', places.map((p) => p.lat.toFixed(4)).join(','))
+      .set('longitude', places.map((p) => p.lon.toFixed(4)).join(','))
+      .set('current', 'temperature_2m,weather_code,is_day');
+    return this.http.get<CurrentOnlyResponse | CurrentOnlyResponse[]>(this.forecastUrl, { params }).pipe(
+      // One place comes back as an object, several as a list.
+      map((res) =>
+        (Array.isArray(res) ? res : [res]).map((r) => ({
+          tempC: r.current.temperature_2m,
+          code: r.current.weather_code,
+          isDay: r.current.is_day !== 0,
+        })),
+      ),
+    );
   }
 }
