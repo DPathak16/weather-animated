@@ -1,6 +1,6 @@
 <app-weather-scene [params]="scene" />
 
-<div class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-4 pb-6 pt-4 text-white sm:px-6 lg:gap-8 lg:pt-6">
+<div class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-4 pb-6 pt-4 text-white sm:px-6 lg:gap-8 lg:pt-6" [class.invisible]="ambient" [attr.aria-hidden]="ambient ? 'true' : null">
   <!-- ─── Top bar ─────────────────────────────────────────────────────────── -->
   <header class="relative z-20 flex flex-wrap items-center gap-3 animate-fade">
     <div class="flex items-center gap-1.5 text-shadow-sm">
@@ -121,6 +121,20 @@
         </svg>
       </button>
 
+      @if (forecast) {
+        <button
+          type="button"
+          class="glass grid size-11 place-items-center rounded-full transition hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white"
+          aria-label="Full-screen sky"
+          title="Full-screen sky"
+          (click)="enterAmbient()"
+        >
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
+          </svg>
+        </button>
+      }
+
       <button
         type="button"
         class="glass grid size-11 place-items-center rounded-full transition hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
@@ -231,26 +245,26 @@
 
       <!-- ─── Next 24 hours ────────────────────────────────────────────────── -->
       @if (hours.length && spark) {
-        <section class="glass rounded-3xl py-4 animate-rise [animation-delay:160ms]" [class.snow-cap]="snowing()" aria-labelledby="hourly-title">
+        <section #hourlySection class="glass scroll-mt-4 rounded-3xl py-4 animate-rise [animation-delay:160ms]" [class.snow-cap]="snowing()" aria-labelledby="hourly-title">
           <div class="mb-2 flex items-center justify-between gap-3 px-5">
             <h2 id="hourly-title" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
               <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-              Next 24 hours
+              {{ stripTitle() }}
             </h2>
             <button
               type="button"
               class="flex items-center gap-1.5 rounded-full bg-white/15 py-1.5 pl-2.5 pr-3.5 text-xs font-semibold transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
-              [attr.aria-pressed]="playing"
-              (click)="togglePlay()"
+              [attr.aria-pressed]="playing && playMode === 'day'"
+              (click)="togglePlay('day')"
             >
               <svg viewBox="0 0 24 24" class="size-3.5" fill="currentColor" aria-hidden="true">
-                @if (playing) {
+                @if (playing && playMode === 'day') {
                   <rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" />
                 } @else {
                   <path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z" />
                 }
               </svg>
-              {{ playing ? 'Pause' : 'Play the day' }}
+              {{ playing && playMode === 'day' ? 'Pause' : 'Play the day' }}
             </button>
           </div>
           <div #hourStrip class="no-scrollbar overflow-x-auto px-2" tabindex="0" aria-label="Hourly forecast, scrolls sideways">
@@ -300,7 +314,7 @@
           </div>
 
           <div class="mt-3 flex items-center gap-3 px-5">
-            <span class="w-9 text-xs font-medium text-white/60">Now</span>
+            <span class="w-11 text-xs font-medium text-white/60">{{ hours[0].label }}</span>
             <input
               type="range"
               class="range-sky flex-1"
@@ -338,10 +352,33 @@
           <h2 id="days-title" class="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
             <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
             {{ days.length }}-day forecast
+            <button
+              type="button"
+              class="ml-auto flex items-center gap-1.5 rounded-full bg-white/15 py-1.5 pl-2.5 pr-3.5 text-xs font-semibold normal-case tracking-normal text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+              [attr.aria-pressed]="playing && playMode === 'week'"
+              (click)="togglePlay('week')"
+            >
+              <svg viewBox="0 0 24 24" class="size-3.5" fill="currentColor" aria-hidden="true">
+                @if (playing && playMode === 'week') {
+                  <rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" />
+                } @else {
+                  <path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z" />
+                }
+              </svg>
+              {{ playing && playMode === 'week' ? 'Pause' : 'Play the week' }}
+            </button>
           </h2>
           <ul>
-            @for (d of days; track d.date; let first = $first) {
-              <li class="grid grid-cols-[3.25rem_3rem_1fr] items-center gap-2 border-t border-white/10 py-2 first:border-0 sm:grid-cols-[4rem_3.25rem_1fr]">
+            @for (d of days; track d.date; let first = $first; let i = $index) {
+              <li class="border-t border-white/10 first:border-0">
+                <button
+                  type="button"
+                  class="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[3.25rem_3rem_1fr] items-center gap-2 rounded-2xl px-2 py-2 text-left transition-colors hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-white sm:grid-cols-[4rem_3.25rem_1fr]"
+                  [class]="selectedDay === i ? 'bg-white/12' : ''"
+                  [attr.aria-pressed]="selectedDay === i"
+                  [attr.aria-label]="(i === 0 ? 'Show the next 24 hours' : 'Show ' + d.dayName + ', ' + d.date + ' hour by hour') + ': ' + d.label + ', ' + t(d.loC) + ' to ' + t(d.hiC)"
+                  (click)="selectDay(i)"
+                >
                 <div>
                   <div class="font-medium">{{ d.dayName }}</div>
                   <div class="text-[11px] text-white/55">{{ d.date }}</div>
@@ -360,9 +397,11 @@
                   </div>
                   <span class="w-9 font-medium tabular-nums">{{ t(d.hiC) }}</span>
                 </div>
+                </button>
               </li>
             }
           </ul>
+          <p class="mt-2 text-xs text-white/55">Tap a day to see it hour by hour.</p>
         </section>
 
         <!-- ─── Details ────────────────────────────────────────────────────── -->
@@ -552,3 +591,56 @@
     · Animated icons by <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://github.com/basmilius/weather-icons" target="_blank" rel="noopener">Meteocons</a>
   </footer>
 </div>
+
+<!-- ─── Full-screen sky ──────────────────────────────────────────────────── -->
+@if (ambient && forecast) {
+  <div
+    class="fixed inset-0 z-50 flex flex-col justify-between p-6 text-white animate-fade sm:p-10"
+    [class.cursor-none]="!ambientControls"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Full-screen sky"
+    (mousemove)="wakeAmbient()"
+    (touchstart)="wakeAmbient()"
+    (click)="wakeAmbient()"
+  >
+    <div class="flex items-start justify-between gap-4 text-shadow-md">
+      <div>
+        <p class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ placeName() }}</p>
+        <p class="text-white/80 sm:text-lg">{{ localDate() }}</p>
+      </div>
+      <button
+        type="button"
+        class="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-opacity duration-500 hover:bg-slate-900/50 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white"
+        [class.opacity-0]="!ambientControls"
+        (click)="exitAmbient()"
+      >
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4" />
+        </svg>
+        Exit
+      </button>
+    </div>
+
+    <p class="text-center font-extralight leading-none tracking-tight tabular-nums text-shadow-md" aria-live="off">
+      <span class="text-[24vw] sm:text-[17vw] lg:text-[13vw]">{{ clockParts().time }}</span>
+      <span class="ml-2 align-top text-[5vw] font-light sm:text-[3.5vw] lg:text-[2.6vw]">{{ clockParts().period }}</span>
+    </p>
+
+    <div class="flex flex-wrap items-end justify-between gap-4 text-shadow-md">
+      <div class="flex items-center gap-2">
+        <img [src]="heroIcon()" alt="" class="-ml-3 size-24 drop-shadow-[0_10px_25px_rgba(0,0,0,0.25)] sm:size-32" />
+        <div>
+          <p class="text-6xl font-extralight leading-none sm:text-7xl">{{ t(forecast.current.temperature_2m) }}</p>
+          <p class="mt-1 text-lg font-medium sm:text-xl">{{ label() }}</p>
+        </div>
+      </div>
+      <p class="text-white/85 sm:text-lg">
+        H {{ t(today()?.hiC) }} · L {{ t(today()?.loC) }}
+        @if (insight) {
+          <br /><span class="text-white/75">{{ insight.text }}</span>
+        }
+      </p>
+    </div>
+  </div>
+}

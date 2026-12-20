@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subject, catchError, debounceTime, distinctUntilChanged, interval, of, switchMap, takeUntil } from 'rxjs';
 
@@ -20,9 +20,19 @@ import {
 import { WeatherService } from './core/weather.service';
 import { BriefWeather, DayForecast, ForecastResponse, HourForecast, Suggestion } from './core/weather.models';
 import { moonAt } from './core/moon';
-import { buildDays, buildHours, clockTime, currentHourIndex, weatherIcon, weatherLabel } from './core/weather-theme-util';
+import {
+  buildDayHours,
+  buildDays,
+  buildHours,
+  clockTime,
+  currentHourIndex,
+  dayStartIndex,
+  longDayName,
+  weatherIcon,
+  weatherLabel,
+} from './core/weather-theme-util';
 import { AmbientSoundService } from './scene/ambient-sound.service';
-import { DEFAULT_SCENE, sceneParamsFrom, timelapseScene, timelapseTime } from './scene/scene-params';
+import { DEFAULT_SCENE, addMinutes, sceneParamsAt, sceneParamsFrom, timelapseScene, timelapseTime } from './scene/scene-params';
 import { SceneParams } from './scene/scene-types';
 import { WeatherSceneComponent } from './scene/weather-scene.component';
 
@@ -40,9 +50,10 @@ export const POPULAR_PLACES: Suggestion[] = [
 ];
 
 const REFRESH_MS = 15 * 60_000;
-/** How long the time-lapse stays on each hour. */
 /** Playing the day: how long each hour takes, and how often the sky moves on. */
 export const PLAY_MS_PER_HOUR = 1200;
+/** Playing the week goes faster: the whole week in about 40 seconds. */
+export const PLAY_WEEK_MS_PER_HOUR = 240;
 export const PLAY_FRAME_MS = 1000 / 30;
 
 const placeKey = (p: Suggestion) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
@@ -79,16 +90,29 @@ export class AppComponent implements OnDestroy {
   weekMax = 0;
   /** Where the 24-hour strip starts in the hourly arrays. */
   private hourStart = 0;
+  /** The day the hourly strip shows: 0 is the next 24 hours from now, 1 tomorrow and so on. */
+  selectedDay = 0;
+  /** The next 24 hours from now, whichever day the strip shows (for the rain heads-up). */
+  private nextHours: HourForecast[] = [];
 
-  /** The hour the sky is showing in the time-lapse (index into `hours`), or null for now. */
   /**
    * Where the time-lapse is, in hours along the strip: null for now, 1 for the next hour's column,
    * and anything in between while the slider glides.
    */
   previewPos: number | null = null;
   playing = false;
+  /** What Play runs through: one day, or on through the whole week. */
+  playMode: 'day' | 'week' = 'day';
   private stopPlay$ = new Subject<void>();
   @ViewChild('hourStrip') private hourStrip?: ElementRef<HTMLElement>;
+  @ViewChild('hourlySection') private hourlySection?: ElementRef<HTMLElement>;
+
+  /** Full-screen sky: just the animated sky, a large clock and the temperature. */
+  ambient = false;
+  /** In full-screen mode the exit button and cursor hide after a few seconds of stillness. */
+  ambientControls = true;
+  private ambientTimer?: ReturnType<typeof setTimeout>;
+  private wakeLock: { release(): Promise<void> } | null = null;
 
   /** The air quality panel; null when there's no air quality data for the place. */
   airView: AirView | null = null;
@@ -131,7 +155,7 @@ export class AppComponent implements OnDestroy {
         this.activeIndex = list.length ? 0 : -1;
       });
 
-    interval(30_000)
+    interval(10_000)
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => (this.now = Date.now()));
 
@@ -312,26 +336,23 @@ export class AppComponent implements OnDestroy {
     this.forecast = data;
     this.view = [{ id: quiet ? this.viewId : ++this.viewId, forecast: data }];
     this.days = buildDays(data.daily);
-    this.hours = buildHours(data);
-    this.spark = sparkline(
-      this.hours.map((h) => h.tempC),
-      HOUR_COL,
-      64,
-    );
-    this.insight = precipInsight(this.hours);
+    this.nextHours = buildHours(data);
+    // A new place starts back at the next 24 hours; a refresh keeps the day you're looking at.
+    if (!quiet || this.selectedDay >= this.days.length) this.selectedDay = 0;
+    this.buildStrip();
+    this.insight = precipInsight(this.nextHours);
     this.sun = sunInfo(data.current.time, data.daily.sunrise?.[0], data.daily.sunset?.[0]);
     const lows = this.days.map((d) => d.loC).filter((v): v is number => v != null);
     const highs = this.days.map((d) => d.hiC).filter((v): v is number => v != null);
     this.weekMin = Math.min(...lows, data.current.temperature_2m);
     this.weekMax = Math.max(...highs, data.current.temperature_2m);
-    this.hourStart = currentHourIndex(data);
     if (this.selectedPlace) this.favWeather.set(placeKey(this.selectedPlace), this.briefFrom(data));
 
     // A refresh keeps the time-lapse where it is; a new place starts back at now.
     if (!quiet) this.stopPlaying();
     if (quiet && this.previewPos != null) {
       this.previewPos = Math.min(this.previewPos, this.hours.length - 1);
-      this.scene = timelapseScene(data, this.hourStart, this.previewPos);
+      this.scene = this.sceneAtPos(this.previewPos);
     } else {
       this.previewPos = null;
       this.scene = sceneParamsFrom(data);
@@ -344,7 +365,56 @@ export class AppComponent implements OnDestroy {
     return { tempC: c.temperature_2m, code: c.weather_code, isDay: c.is_day !== 0 };
   }
 
+  /** Fills the hourly strip for the selected day: the next 24 hours, or a whole later day. */
+  private buildStrip() {
+    const f = this.forecast;
+    if (!f) return;
+    const start = this.selectedDay > 0 ? dayStartIndex(f, this.selectedDay) : -1;
+    if (start >= 0) {
+      this.hourStart = start;
+      this.hours = buildDayHours(f, this.selectedDay);
+    } else {
+      this.selectedDay = 0;
+      this.hourStart = currentHourIndex(f);
+      this.hours = this.nextHours.length ? this.nextHours : buildHours(f);
+    }
+    this.spark = sparkline(
+      this.hours.map((h) => h.tempC),
+      HOUR_COL,
+      64,
+    );
+  }
+
+  // ─── Week explorer ─────────────────────────────────────────────────────────
+
+  /**
+   * Shows one day of the week in the hourly strip, with the sky at midday; the first day
+   * goes back to the next 24 hours and the sky right now.
+   */
+  selectDay(day: number) {
+    if (!this.forecast || day < 0 || day >= this.days.length) return;
+    this.stopPlaying();
+    this.selectedDay = day;
+    this.buildStrip();
+    this.previewAt(day === 0 ? 0 : 12);
+    this.status = day === 0 ? 'Showing the next 24 hours.' : `Showing ${this.stripTitle()}, hour by hour.`;
+    const section = this.hourlySection?.nativeElement;
+    if (section && typeof section.scrollIntoView === 'function') section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  /** The hourly section's heading: "Next 24 hours", or a day such as "Monday, Dec 22". */
+  stripTitle(): string {
+    const date = this.forecast?.daily.time[this.selectedDay];
+    return this.selectedDay === 0 || !date ? 'Next 24 hours' : longDayName(date);
+  }
+
   // ─── Sky time-lapse ────────────────────────────────────────────────────────
+
+  /** The sky `pos` hours along the strip: from now on the first day, from midnight on later ones. */
+  private sceneAtPos(pos: number): SceneParams {
+    const f = this.forecast!;
+    return this.selectedDay === 0 ? timelapseScene(f, this.hourStart, pos) : sceneParamsAt(f, this.hourStart + pos);
+  }
 
   /** The column nearest the time-lapse: highlighted in the strip. Null for now. */
   get previewIndex(): number | null {
@@ -358,8 +428,9 @@ export class AppComponent implements OnDestroy {
   previewAt(pos: number, scroll: 'smooth' | 'follow' = 'smooth') {
     if (!this.forecast || !this.hours.length) return;
     const p = Math.max(0, Math.min(pos, this.hours.length - 1));
-    this.previewPos = p > 0 ? p : null;
-    this.scene = timelapseScene(this.forecast, this.hourStart, p);
+    // Only the first day's start is "now"; later days start at midnight.
+    this.previewPos = p > 0 || this.selectedDay > 0 ? p : null;
+    this.scene = this.sceneAtPos(p);
     this.sound.setScene(this.scene);
     this.scrollToPosition(p, scroll === 'smooth');
   }
@@ -397,27 +468,63 @@ export class AppComponent implements OnDestroy {
 
   backToNow() {
     this.stopPlaying();
+    if (this.selectedDay !== 0) {
+      this.selectedDay = 0;
+      this.buildStrip();
+    }
     this.previewAt(0);
   }
 
-  /** Plays through the next 24 hours, gliding smoothly (an hour every 1.2 s), and stops at the end. */
-  togglePlay() {
+  /**
+   * Plays the time-lapse, gliding smoothly. "day" runs through the strip on screen (an hour every
+   * 1.2 s) and stops at its end; "week" starts from now and carries on day after day to the end
+   * of the forecast, faster.
+   */
+  togglePlay(mode: 'day' | 'week' = 'day') {
     if (this.playing) {
+      const sameMode = this.playMode === mode;
       this.stopPlaying();
-      return;
+      if (sameMode) return;
     }
-    if (!this.hours.length) return;
-    const last = this.hours.length - 1;
-    if ((this.previewPos ?? 0) >= last) this.previewAt(0);
+    if (!this.forecast || !this.hours.length) return;
+    this.playMode = mode;
+    if (mode === 'week') {
+      if (this.selectedDay !== 0) {
+        this.selectedDay = 0;
+        this.buildStrip();
+      }
+      this.previewAt(0);
+    } else if ((this.previewPos ?? 0) >= this.hours.length - 1) {
+      this.previewAt(0);
+    }
     this.playing = true;
-    const step = PLAY_FRAME_MS / PLAY_MS_PER_HOUR;
+    const step = PLAY_FRAME_MS / (mode === 'week' ? PLAY_WEEK_MS_PER_HOUR : PLAY_MS_PER_HOUR);
     interval(PLAY_FRAME_MS)
       .pipe(takeUntil(this.stopPlay$), takeUntil(this.destroy$))
-      .subscribe(() => {
-        const next = Math.min((this.previewPos ?? 0) + step, last);
-        this.previewAt(next, 'follow');
-        if (next >= last) this.stopPlaying();
-      });
+      .subscribe(() => this.playStep(step));
+  }
+
+  private playStep(step: number) {
+    const f = this.forecast;
+    if (!f) return this.stopPlaying();
+    const last = this.hours.length - 1;
+    const next = (this.previewPos ?? 0) + step;
+    if (next < last) return this.previewAt(next, 'follow');
+    // The end of the strip: the week carries on into the next day that has the next moment.
+    if (this.playMode === 'week') {
+      const abs = this.hourStart + next;
+      for (let d = this.selectedDay + 1; d < this.days.length; d++) {
+        const start = dayStartIndex(f, d);
+        if (start >= 0 && abs >= start && abs < start + 24) {
+          this.selectedDay = d;
+          this.buildStrip();
+          this.previewAt(abs - start, 'follow');
+          return;
+        }
+      }
+    }
+    this.previewAt(last, 'follow');
+    this.stopPlaying();
   }
 
   private stopPlaying() {
@@ -432,10 +539,22 @@ export class AppComponent implements OnDestroy {
     return i == null ? null : (this.hours[i] ?? null);
   }
 
-  /** The time the sky is showing: "Now", "7 PM", or between hours "7:40 PM" (to 5 minutes). */
+  /**
+   * The time the sky is showing: "Now", "7 PM", or between hours "7:40 PM" (to 5 minutes);
+   * on later days with the day first, such as "Mon 7:40 PM".
+   */
   previewTime(): string {
     if (this.previewPos == null || !this.forecast) return 'Now';
-    const time = timelapseTime(this.forecast, this.hourStart, this.previewPos);
+    const f = this.forecast;
+    const time =
+      this.selectedDay === 0
+        ? timelapseTime(f, this.hourStart, this.previewPos)
+        : addMinutes(f.hourly.time[this.hourStart], this.previewPos * 60);
+    const day = this.selectedDay > 0 ? `${this.days[this.selectedDay]?.dayName ?? ''} ` : '';
+    return day + this.clock(time);
+  }
+
+  private clock(time: string): string {
     const [hh, mm] = time.slice(11, 16).split(':').map(Number);
     let minutes = Math.round((hh * 60 + mm) / 5) * 5;
     minutes %= 24 * 60;
@@ -479,6 +598,77 @@ export class AppComponent implements OnDestroy {
     const left = Math.max(0, center - strip.clientWidth / 2);
     if (smooth && typeof strip.scrollTo === 'function') strip.scrollTo({ left, behavior: 'smooth' });
     else strip.scrollLeft = left;
+  }
+
+  // ─── Full-screen sky ───────────────────────────────────────────────────────
+
+  /**
+   * Hides the page and shows just the sky, a large clock and the temperature, full screen where
+   * the browser allows it. The screen is kept awake, like a window onto the weather outside.
+   */
+  async enterAmbient() {
+    if (!this.forecast) return;
+    this.backToNow();
+    this.ambient = true;
+    this.wakeAmbient();
+    this.now = Date.now();
+    try {
+      if (document.fullscreenEnabled && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+    } catch {
+      // Some browsers (iPhone Safari) can't go full screen; the sky still fills the window.
+    }
+    try {
+      const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } };
+      this.wakeLock = (await nav.wakeLock?.request('screen')) ?? null;
+    } catch {
+      this.wakeLock = null;
+    }
+  }
+
+  exitAmbient() {
+    if (!this.ambient) return;
+    this.ambient = false;
+    clearTimeout(this.ambientTimer);
+    this.wakeLock?.release().catch(() => undefined);
+    this.wakeLock = null;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+  }
+
+  /** Shows the exit button and cursor, then hides them again after 3 s of stillness. */
+  wakeAmbient() {
+    this.ambientControls = true;
+    clearTimeout(this.ambientTimer);
+    this.ambientTimer = setTimeout(() => (this.ambientControls = false), 3000);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    this.exitAmbient();
+  }
+
+  /** Leaving full screen (Esc, or the browser's own control) also leaves the full-screen sky. */
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange() {
+    if (!document.fullscreenElement) this.exitAmbient();
+  }
+
+  /** The wake lock is let go when the page is hidden; take it again on coming back. */
+  @HostListener('document:visibilitychange')
+  async onVisibility() {
+    if (!this.ambient || document.visibilityState !== 'visible') return;
+    try {
+      const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } };
+      this.wakeLock = (await nav.wakeLock?.request('screen')) ?? null;
+    } catch {
+      this.wakeLock = null;
+    }
+  }
+
+  /** The city's local time split for the big clock: "3:42" and "PM". */
+  clockParts(): { time: string; period: string } {
+    const text = this.localTime();
+    const m = /^(.*?)\s*([AP]M)$/i.exec(text);
+    return m ? { time: m[1], period: m[2] } : { time: text, period: '' };
   }
 
   // ─── Saved cities ──────────────────────────────────────────────────────────
@@ -678,6 +868,8 @@ export class AppComponent implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.exitAmbient();
+    clearTimeout(this.ambientTimer);
     this.destroy$.next();
     this.destroy$.complete();
     if (this.sound.enabled) this.sound.disable();

@@ -157,14 +157,34 @@ export function currentHourIndex(f: ForecastResponse): number {
 
 /** The next 24 hours, starting with the current one. */
 export function buildHours(f: ForecastResponse, count = 24): HourForecast[] {
-  const start = currentHourIndex(f);
+  return hoursFrom(f, currentHourIndex(f), count, true);
+}
+
+/** Where a forecast day starts (its midnight) in the hourly arrays, or -1 if it isn't there. */
+export function dayStartIndex(f: ForecastResponse, day: number): number {
+  const date = f.daily.time[day];
+  return date ? f.hourly.time.findIndex((t) => t.startsWith(date)) : -1;
+}
+
+/** One forecast day's hours, from midnight to 11 PM. */
+export function buildDayHours(f: ForecastResponse, day: number): HourForecast[] {
+  const start = dayStartIndex(f, day);
+  return start < 0 ? [] : hoursFrom(f, start, 24, false);
+}
+
+/** "Monday, Dec 22" from a date such as "2026-12-22". */
+export function longDayName(isoDate: string): string {
+  return parseCalendarDate(isoDate).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+}
+
+function hoursFrom(f: ForecastResponse, start: number, count: number, firstIsNow: boolean): HourForecast[] {
   const h = f.hourly;
   return h.time.slice(start, start + count).map((time, j) => {
     const i = start + j;
     const code = h.weather_code[i];
     const isDay = h.is_day[i] !== 0;
     return {
-      label: j === 0 ? 'Now' : hourLabel(time),
+      label: j === 0 && firstIsNow ? 'Now' : hourLabel(time),
       code,
       icon: weatherIcon(code, isDay, code === 0 && !isDay ? moonAt(f, time) : null),
       tempC: h.temperature_2m[i],

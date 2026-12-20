@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
-import { AppComponent, HOUR_COL, PLAY_MS_PER_HOUR } from './app.component';
+import { AppComponent, HOUR_COL, PLAY_MS_PER_HOUR, PLAY_WEEK_MS_PER_HOUR } from './app.component';
 import { SettingsService } from './core/settings.service';
 import { AmbientSoundService } from './scene/ambient-sound.service';
 import { FixtureOptions, makeAirQuality, makeForecast } from './testing/forecast-fixture';
@@ -283,6 +283,55 @@ describe('AppComponent', () => {
       discardPeriodicTasks();
     }));
 
+    it('shows a later day hour by hour when you tap it, then goes back to now', () => {
+      create();
+      loadToronto(3, 0, rainLater);
+      const dayButtons = el().querySelectorAll<HTMLButtonElement>('[aria-labelledby="days-title"] li button');
+      expect(dayButtons.length).toBe(3);
+      dayButtons[1].click(); // Sunday, Dec 20
+      fixture.detectChanges();
+      expect(app.selectedDay).toBe(1);
+      expect(dayButtons[1].getAttribute('aria-pressed')).toBe('true');
+      expect(el().querySelector('#hourly-title')?.textContent).toContain('Sunday, Dec 20');
+      expect(app.hours[0].label).toBe('12 AM');
+      // The sky jumps to that day's midday: rain by then.
+      expect(app.previewPos).toBe(12);
+      expect(app.scene).toEqual(jasmine.objectContaining({ theme: 'rain', isNight: false }));
+      expect(el().textContent).toContain('The sky is showing Sun 12 PM: Rain');
+
+      button('Back to now').click();
+      fixture.detectChanges();
+      expect(app.selectedDay).toBe(0);
+      expect(app.hours[0].label).toBe('Now');
+      expect(app.previewPos).toBeNull();
+      expect(app.scene.theme).toBe('cloudy');
+    });
+
+    it('plays the week from now, carrying on into the next day', fakeAsync(() => {
+      spyOn(window, 'requestAnimationFrame').and.returnValue(0);
+      create();
+      loadToronto(3, 0, rainLater);
+      app.selectDay(1);
+      button('Play the week').click();
+      fixture.detectChanges();
+      // It starts from now, on the next 24 hours.
+      expect(app.selectedDay).toBe(0);
+      expect(app.playing).toBeTrue();
+      expect(app.playMode).toBe('week');
+      tick(PLAY_WEEK_MS_PER_HOUR * 3);
+      expect(app.previewPos).toBeCloseTo(3, 0);
+      // Past the end of the next 24 hours (9 PM tomorrow) it moves on to tomorrow's strip.
+      tick(PLAY_WEEK_MS_PER_HOUR * 21);
+      expect(app.selectedDay).toBe(1);
+      expect(app.previewPos!).toBeGreaterThan(20);
+      // The test forecast has hours for two days only, so it stops at the end of tomorrow.
+      tick(PLAY_WEEK_MS_PER_HOUR * 10);
+      expect(app.playing).toBeFalse();
+      expect(app.previewPos).toBe(23);
+      fixture.destroy();
+      discardPeriodicTasks();
+    }));
+
     it('starts back at now when you pick another city', () => {
       create();
       loadToronto(3, 0, rainLater);
@@ -290,6 +339,34 @@ describe('AppComponent', () => {
       loadToronto(0, 1);
       expect(app.previewIndex).toBeNull();
       expect(app.scene.theme).toBe('clear');
+    });
+  });
+
+  // ─── Full-screen sky ─────────────────────────────────────────────────────
+
+  describe('full-screen sky', () => {
+    it('shows just the sky, a big clock and the temperature, and Esc leaves it', () => {
+      // Don't really take the test browser full screen.
+      const full = spyOn(document.documentElement, 'requestFullscreen').and.returnValue(Promise.resolve());
+      create();
+      loadToronto(0, 0);
+      el().querySelector<HTMLButtonElement>('button[aria-label="Full-screen sky"]')!.click();
+      fixture.detectChanges();
+      if (document.fullscreenEnabled) expect(full).toHaveBeenCalled();
+      expect(app.ambient).toBeTrue();
+      const dialog = el().querySelector('[role="dialog"][aria-label="Full-screen sky"]');
+      expect(dialog).not.toBeNull();
+      expect(dialog!.textContent).toContain('Toronto');
+      expect(dialog!.textContent).toContain('Clear sky');
+      expect(app.clockParts().time).toMatch(/^\d{1,2}:\d{2}$/);
+      expect(['AM', 'PM']).toContain(app.clockParts().period);
+      // The page underneath is hidden, so only the sky shows.
+      expect(el().querySelector('div.invisible[aria-hidden="true"]')).not.toBeNull();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(app.ambient).toBeFalse();
+      expect(el().querySelector('[role="dialog"]')).toBeNull();
     });
   });
 
