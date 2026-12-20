@@ -342,6 +342,48 @@ describe('AppComponent', () => {
     });
   });
 
+  // ─── Sun, moon and rain soon ─────────────────────────────────────────────
+
+  it('shows the moon, golden and blue hours, and rain in the next two hours', () => {
+    create();
+    app.choose(TORONTO);
+    const req = forecastReq();
+    expect(req.request.params.get('minutely_15')).toBe('precipitation,weather_code');
+    const f = makeForecast({ code: 3, isDay: 0 });
+    const start = Date.parse('2026-12-19T22:45Z');
+    f.minutely_15 = {
+      time: Array.from({ length: 8 }, (_, i) => new Date(start + i * 900_000).toISOString().slice(0, 16)),
+      precipitation: [0, 0, 0.4, 0.9, 0.9, 0.4, 0, 0],
+      weather_code: [3, 3, 61, 61, 61, 61, 3, 3],
+    };
+    req.flush(f);
+    airReq().flush(makeAirQuality());
+    fixture.detectChanges();
+    const text = el().textContent!;
+    expect(text).toContain('Rain starting in about 30 minutes (11:15 PM).');
+    expect(text).toContain('Golden hour');
+    expect(text).toContain('Blue hour');
+    const moon = el().querySelector('[aria-labelledby="moon-title"]')!;
+    expect(moon.textContent).toContain('Waxing gibbous');
+    expect(moon.textContent).toContain('Moonrise');
+    expect(moon.textContent).toContain('Next full moon Wed, Dec 23');
+    expect(moon.querySelector('img[alt$="lit"]')!.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+  });
+
+  it('says when it’s offline and when the forecast on screen was made', () => {
+    create();
+    loadToronto(3, 0);
+    app.onOffline();
+    fixture.detectChanges();
+    expect(el().textContent).toContain('You’re offline. Showing the forecast saved at 10:45 PM.');
+    app.onOnline();
+    // Back online, it fetches a fresh forecast straight away.
+    forecastReq().flush(makeForecast({ code: 3 }));
+    airReq().flush(makeAirQuality());
+    fixture.detectChanges();
+    expect(el().textContent).not.toContain('You’re offline');
+  });
+
   // ─── Full-screen sky ─────────────────────────────────────────────────────
 
   describe('full-screen sky', () => {

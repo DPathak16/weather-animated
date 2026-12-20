@@ -53,7 +53,9 @@ export class WeatherService {
       .set(
         'daily',
         'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,uv_index_max,sunrise,sunset',
-      );
+      )
+      .set('minutely_15', 'precipitation,weather_code')
+      .set('forecast_minutely_15', '12');
 
     return this.http.get<ForecastResponse>(this.forecastUrl, { params });
   }

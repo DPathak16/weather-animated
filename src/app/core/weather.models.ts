@@ -117,6 +117,13 @@ export interface ForecastResponse {
     /** In metres. */
     visibility: number[];
   };
+  /** Rain and snow quarter hour by quarter hour for the next 2 hours (interpolated outside Europe and North America). */
+  minutely_15?: {
+    time: string[];
+    /** mm in each quarter hour. */
+    precipitation: number[];
+    weather_code?: number[];
+  };
   daily: {
     time: string[];
     temperature_2m_max: number[];

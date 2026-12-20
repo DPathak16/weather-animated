@@ -246,6 +246,21 @@
                 <p class="mt-1 text-sm text-white/70">{{ tomorrowNote() }}</p>
               </div>
             </div>
+            @if (rainSoon; as rs) {
+              <div class="mt-4 border-t border-white/10 pt-3" aria-label="Next 2 hours">
+                <p class="text-sm" [class]="rs.wet ? 'font-medium text-sky-100' : 'text-white/75'">{{ rs.text }}</p>
+                @if (rs.wet) {
+                  <div class="mt-2 flex h-10 items-end gap-1" aria-hidden="true">
+                    @for (b of rs.bars; track $index) {
+                      <div class="flex-1 rounded-t-md bg-white/10" [title]="b.time + ': ' + (b.mm | number: '1.1-1') + ' mm'">
+                        <div class="w-full rounded-t-md" [class]="b.snow ? 'bg-white/85' : 'bg-sky-300/85'" [style.height.px]="b.height * 0.4"></div>
+                      </div>
+                    }
+                  </div>
+                  <div class="mt-1 flex justify-between text-[10px] text-white/50"><span>Now</span><span>+1 h</span><span>+2 h</span></div>
+                }
+              </div>
+            }
           </div>
         }
       </section>
@@ -477,6 +492,16 @@
               @if (sun) {
                 <p class="mt-1 text-xs text-white/70">{{ sun.daylight }}</p>
               }
+              @if (light.length) {
+                <dl class="mt-2 grid gap-0.5 text-xs">
+                  @if (lightOf('golden').length) {
+                    <div class="flex gap-1.5"><dt class="font-semibold text-amber-200">Golden hour</dt><dd class="text-white/80">{{ lightOf('golden')[0].range }}@for (w of lightOf('golden').slice(1); track $index) {, {{ w.range }}}</dd></div>
+                  }
+                  @if (lightOf('blue').length) {
+                    <div class="flex gap-1.5"><dt class="font-semibold text-indigo-200">Blue hour</dt><dd class="text-white/80">{{ lightOf('blue')[0].range }}@for (w of lightOf('blue').slice(1); track $index) {, {{ w.range }}}</dd></div>
+                  }
+                </dl>
+              }
             </div>
             <svg viewBox="0 0 200 96" class="w-28 shrink-0 sm:w-52" aria-hidden="true">
               <defs>
@@ -496,6 +521,21 @@
               }
             </svg>
           </div>
+
+          @if (moon; as m) {
+            <div class="glass col-span-2 flex items-center gap-4 rounded-3xl p-4 animate-rise [animation-delay:540ms] sm:col-span-3 sm:gap-8 sm:px-6" aria-labelledby="moon-title">
+              <div class="min-w-0 flex-1">
+                <h3 id="moon-title" class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/moonrise.svg" alt="" class="-m-1.5 size-7" />Moon</h3>
+                <p class="mt-2 text-xl font-light sm:text-2xl">{{ m.name }} <span class="text-base text-white/70">· {{ m.lit }}% lit</span></p>
+                <div class="mt-2 flex gap-5 whitespace-nowrap sm:gap-6">
+                  <div><p class="text-xs text-white/60">Moonrise</p><p class="text-lg font-light">{{ m.rise ?? '–' }}</p></div>
+                  <div><p class="text-xs text-white/60">Moonset</p><p class="text-lg font-light">{{ m.set ?? '–' }}</p></div>
+                </div>
+                <p class="mt-1 text-xs text-white/70">{{ m.fullNote }}</p>
+              </div>
+              <img [src]="moonImage()" [alt]="m.name + ', ' + m.lit + '% lit'" class="size-24 shrink-0 sm:size-32" />
+            </div>
+          }
         </section>
       </div>
 

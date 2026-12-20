@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Subject, catchError, debounceTime, distinctUntilChanged, interval, of, switchMap, takeUntil } from 'rxjs';
 
 import { AirView, buildAirView } from './core/air-quality';
+import { LightWindow, MoonPanel, lightWindows, moonPanel } from './core/almanac';
+import { Nowcast, nowcast } from './core/nowcast';
 import { Insight, Sparkline, SunInfo, precipInsight, sparkline, sunInfo, tempColor } from './core/insights';
 import { SettingsService, samePlace } from './core/settings.service';
 import {
@@ -19,7 +21,7 @@ import {
 } from './core/units';
 import { WeatherService } from './core/weather.service';
 import { BriefWeather, DayForecast, ForecastResponse, HourForecast, Suggestion } from './core/weather.models';
-import { moonAt } from './core/moon';
+import { forecastInstant, moonAt, moonIcon } from './core/moon';
 import {
   buildDayHours,
   buildDays,
@@ -85,6 +87,12 @@ export class AppComponent implements OnDestroy {
   spark?: Sparkline;
   insight?: Insight;
   sun: SunInfo | null = null;
+  /** Tonight's moon: phase, rise and set, next full moon. */
+  moon: MoonPanel | null = null;
+  /** Today's golden and blue hours. */
+  light: LightWindow[] = [];
+  /** Rain or snow in the next 2 hours, quarter hour by quarter hour. */
+  rainSoon: Nowcast | null = null;
   /** The coldest low and warmest high of the week, for the temperature bars. */
   weekMin = 0;
   weekMax = 0;
@@ -346,6 +354,11 @@ export class AppComponent implements OnDestroy {
     this.buildStrip();
     this.insight = precipInsight(this.nextHours);
     this.sun = sunInfo(data.current.time, data.daily.sunrise?.[0], data.daily.sunset?.[0]);
+    // The moon and the light are worked out for the moment the forecast describes.
+    const at = forecastInstant(data, data.current.time) ?? new Date();
+    this.moon = moonPanel(data, at);
+    this.light = lightWindows(data, at);
+    this.rainSoon = nowcast(data);
     const lows = this.days.map((d) => d.loC).filter((v): v is number => v != null);
     const highs = this.days.map((d) => d.hiC).filter((v): v is number => v != null);
     this.weekMin = Math.min(...lows, data.current.temperature_2m);
@@ -880,6 +893,14 @@ export class AppComponent implements OnDestroy {
   sunset(): string {
     return clockTime(this.forecast?.daily.sunset?.[0]);
   }
+  moonImage(): string {
+    return this.moon ? moonIcon(this.moon.view) : '';
+  }
+
+  lightOf(kind: LightWindow['kind']): LightWindow[] {
+    return this.light.filter((w) => w.kind === kind);
+  }
+
   /** Where the sun sits on the sunrise-to-sunset arc in the sun panel (a 200 × 90 SVG). */
   sunPoint(): { x: number; y: number } | null {
     const p = this.sun?.progress;
