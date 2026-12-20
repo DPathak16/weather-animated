@@ -1,7 +1,7 @@
 import { MoonView, forecastInstant, moonView } from '../core/moon';
 import type { ForecastResponse } from '../core/weather.models';
 import { themeFromOpenMeteo } from '../core/weather-theme-util';
-import { SceneParams, clamp } from './scene-types';
+import { SceneParams, clamp, lerp } from './scene-types';
 
 /** Before any place is chosen there is no moon in the sky. */
 const NO_MOON: MoonView = { fraction: 0.75, phase: 0.35, litAngle: 0, faceAngle: 0, arc: -1, altitude: -10 };
@@ -86,29 +86,108 @@ export function sceneParamsFrom(f: ForecastResponse, now = new Date()): ScenePar
   };
 }
 
-/**
- * The scene for one hour of the hourly forecast (by its index in the hourly arrays), for the
- * time-lapse. Uses the middle of the hour so the sun and moon sit between the hour marks.
- */
-export function sceneParamsAt(f: ForecastResponse, index: number, now = new Date()): SceneParams {
-  const h = f.hourly;
-  const i = clamp(Math.round(index), 0, h.time.length - 1);
-  const time = h.time[i].slice(0, 13) + ':30';
-  const isDay = h.is_day[i] !== 0;
-  const code = h.weather_code[i];
-  // The real moment that hour stands for; without the place's UTC offset, counted on from now.
-  const hoursAhead = (Date.parse(time) - Date.parse(f.current.time)) / 3_600_000;
-  const moment =
-    forecastInstant(f, time) ?? new Date(now.getTime() + (Number.isFinite(hoursAhead) ? hoursAhead : 0) * 3_600_000);
-  const arc = skyArcAt(time, isDay, f.daily);
+/** An Open-Meteo local time such as "2026-12-20T07:00", moved on by some minutes. */
+export function addMinutes(time: string, minutes: number): string {
+  return new Date(Date.parse(`${time.slice(0, 16)}Z`) + Math.round(minutes) * 60_000).toISOString().slice(0, 16);
+}
+
+const minutesBetween = (from: string, to: string) => (Date.parse(`${to.slice(0, 16)}Z`) - Date.parse(`${from.slice(0, 16)}Z`)) / 60_000;
+
+/** Whether it's daytime at a local time, by that day's sunrise and sunset; null if they're missing. */
+function daylightAt(time: string, daily: ForecastResponse['daily']): boolean | null {
+  const day = daily.time.indexOf(time.slice(0, 10));
+  const now = Date.parse(time);
+  const rise = Date.parse(daily.sunrise?.[day] ?? '');
+  const set = Date.parse(daily.sunset?.[day] ?? '');
+  if (day < 0 || ![now, rise, set].every(Number.isFinite)) return null;
+  return now >= rise && now < set;
+}
+
+interface Moment {
+  /** Local time, such as "2026-12-20T19:40". */
+  time: string;
+  code: number;
+  tempC: number;
+  windKmh: number;
+  /** Day or night by the forecast's hourly flag, if sunrise and sunset aren't known. */
+  isDayFallback: boolean;
+}
+
+/** The scene at one local time, with day and night turning over at the real sunrise and sunset. */
+function sceneAt(f: ForecastResponse, m: Moment, now: Date): SceneParams {
+  const isDay = daylightAt(m.time, f.daily) ?? m.isDayFallback;
+  const arc = skyArcAt(m.time, isDay, f.daily);
+  // The real moment that time stands for; without the place's UTC offset, counted on from now.
+  const hoursAhead = minutesBetween(f.current.time, m.time) / 60;
+  const moment = forecastInstant(f, m.time) ?? new Date(now.getTime() + (Number.isFinite(hoursAhead) ? hoursAhead : 0) * 3_600_000);
   return {
-    theme: themeFromOpenMeteo(code, isDay),
+    theme: themeFromOpenMeteo(m.code, isDay),
     isNight: !isDay,
-    code,
-    windKmh: h.wind_speed_10m?.[i] ?? f.current.wind_speed_10m,
-    tempC: h.temperature_2m[i],
+    code: m.code,
+    windKmh: m.windKmh,
+    tempC: m.tempC,
     arc,
     moon: moonFor(f, moment, arc),
     mirrored: (f.latitude ?? 0) < 0,
   };
+}
+
+/**
+ * The scene at any point of the hourly forecast: `index` is a position in the hourly arrays, and
+ * can fall between hours. The sun and moon move on minute by minute and the temperature and wind
+ * blend from one hour to the next, while the weather is that of the nearest hour.
+ */
+export function sceneParamsAt(f: ForecastResponse, index: number, now = new Date()): SceneParams {
+  const h = f.hourly;
+  const last = h.time.length - 1;
+  const p = clamp(index, 0, last);
+  const i = Math.floor(p);
+  const j = Math.min(i + 1, last);
+  const along = p - i;
+  const near = Math.round(p);
+  const wind = (k: number) => h.wind_speed_10m?.[k] ?? f.current.wind_speed_10m;
+  return sceneAt(
+    f,
+    {
+      time: addMinutes(h.time[i], along * 60),
+      code: h.weather_code[near],
+      tempC: lerp(h.temperature_2m[i], h.temperature_2m[j], along),
+      windKmh: lerp(wind(i), wind(j), along),
+      isDayFallback: h.is_day[near] !== 0,
+    },
+    now,
+  );
+}
+
+/** The local time `offset` hours along the 24-hour strip that starts at hourly index `start`. */
+export function timelapseTime(f: ForecastResponse, start: number, offset: number): string {
+  const next = Math.min(start + 1, f.hourly.time.length - 1);
+  if (offset <= 0) return f.current.time;
+  if (offset < 1) return addMinutes(f.current.time, minutesBetween(f.current.time, f.hourly.time[next]) * offset);
+  return addMinutes(f.hourly.time[start], offset * 60);
+}
+
+/**
+ * The time-lapse scene `offset` hours along the 24-hour strip that starts at hourly index
+ * `start`: 0 is now, 1 the next hour's column and so on, gliding smoothly in between. From now
+ * to the next hour it blends from the current conditions.
+ */
+export function timelapseScene(f: ForecastResponse, start: number, offset: number, now = new Date()): SceneParams {
+  if (offset <= 0) return sceneParamsFrom(f, now);
+  if (offset >= 1) return sceneParamsAt(f, start + offset, now);
+  const h = f.hourly;
+  const c = f.current;
+  const next = Math.min(start + 1, h.time.length - 1);
+  const ahead = offset >= 0.5;
+  return sceneAt(
+    f,
+    {
+      time: timelapseTime(f, start, offset),
+      code: ahead ? h.weather_code[next] : c.weather_code,
+      tempC: lerp(c.temperature_2m, h.temperature_2m[next], offset),
+      windKmh: lerp(c.wind_speed_10m, h.wind_speed_10m?.[next] ?? c.wind_speed_10m, offset),
+      isDayFallback: ahead ? h.is_day[next] !== 0 : c.is_day !== 0,
+    },
+    now,
+  );
 }

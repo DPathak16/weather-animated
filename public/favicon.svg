@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#38a5f8"/>
+      <stop offset="1" stop-color="#3b2fa8"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.42" cy="0.4" r="0.65">
+      <stop offset="0" stop-color="#fffbe6"/>
+      <stop offset="0.55" stop-color="#fcd34d"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop offset="0.45" stop-color="#fde68a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloud" gradientUnits="userSpaceOnUse" x1="0" y1="22" x2="0" y2="50">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbe7ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#sky)"/>
+  <circle cx="41" cy="23" r="21" fill="url(#glow)"/>
+  <circle cx="41" cy="23" r="12.5" fill="url(#sun)"/>
+  <g fill="url(#cloud)">
+    <circle cx="21" cy="40" r="10"/>
+    <circle cx="34" cy="33" r="13"/>
+    <circle cx="46" cy="41" r="9"/>
+    <rect x="21" y="36" width="25" height="14"/>
+  </g>
+</svg>

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
-import { AppComponent, PLAY_STEP_MS } from './app.component';
+import { AppComponent, HOUR_COL, PLAY_MS_PER_HOUR } from './app.component';
 import { SettingsService } from './core/settings.service';
 import { AmbientSoundService } from './scene/ambient-sound.service';
 import { FixtureOptions, makeAirQuality, makeForecast } from './testing/forecast-fixture';
@@ -209,7 +209,57 @@ describe('AppComponent', () => {
       expect(slider.getAttribute('aria-valuetext')).toContain('10 AM: Rain');
     });
 
-    it('plays through the day one hour at a time and stops at the end', fakeAsync(() => {
+    it('glides between hours as you drag, with a playhead across the strip', () => {
+      create();
+      loadToronto(3, 0, rainLater);
+      const slider = el().querySelector<HTMLInputElement>('input[type="range"]')!;
+      slider.value = '4.5'; // half past 2 AM, as the rain sets in
+      slider.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(app.previewPos).toBe(4.5);
+      // The temperature blends between 2 AM and 3 AM; the weather is the nearest hour's.
+      const [two, three] = [app.hours[4].tempC, app.hours[5].tempC];
+      expect(app.scene.tempC).toBeCloseTo((two + three) / 2, 5);
+      expect(app.scene.theme).toBe('rain');
+      expect(el().textContent).toContain('The sky is showing 2:30 AM: Rain');
+      expect(slider.getAttribute('aria-valuetext')).toContain('2:30 AM: Rain');
+      const playhead = el().querySelector<HTMLElement>('[aria-labelledby="hourly-title"] .pointer-events-none')!;
+      expect(playhead.style.left).toBe(`${4.5 * HOUR_COL + HOUR_COL / 2}px`);
+      // Nearest column is highlighted.
+      expect(app.isShownHour(5)).toBeTrue();
+    });
+
+    it('blends from the current conditions to the next hour', () => {
+      create();
+      loadToronto(3, 0, rainLater);
+      app.previewAt(0.25); // a quarter of the way from now (10:45 PM) to 11 PM
+      fixture.detectChanges();
+      expect(app.previewTime()).toBe('10:50 PM');
+      expect(app.scene.code).toBe(3);
+      expect(app.scene.tempC).toBeCloseTo(0.4 + (app.hours[1].tempC - 0.4) * 0.25, 5);
+    });
+
+    it('steps a whole hour at a time with the arrow keys', () => {
+      create();
+      loadToronto(3, 0, rainLater);
+      const slider = el().querySelector<HTMLInputElement>('input[type="range"]')!;
+      const press = (key: string) => {
+        slider.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+        fixture.detectChanges();
+      };
+      app.previewAt(4.5);
+      press('ArrowRight');
+      expect(app.previewPos).toBe(5);
+      press('ArrowLeft');
+      press('ArrowLeft');
+      expect(app.previewPos).toBe(3);
+      press('End');
+      expect(app.previewPos).toBe(23);
+      press('Home');
+      expect(app.previewPos).toBeNull();
+    });
+
+    it('plays through the day, gliding, and stops at the end', fakeAsync(() => {
       // The fake clock would otherwise also run thousands of frames of the sky animation.
       spyOn(window, 'requestAnimationFrame').and.returnValue(0);
       create();
@@ -218,11 +268,15 @@ describe('AppComponent', () => {
       fixture.detectChanges();
       expect(app.playing).toBeTrue();
 
-      tick(PLAY_STEP_MS * 3);
+      // It moves on in small steps, many times an hour, not in jumps.
+      tick(PLAY_MS_PER_HOUR / 2);
+      expect(app.previewPos).toBeCloseTo(0.5, 1);
+      tick(PLAY_MS_PER_HOUR * 2.5);
+      expect(app.previewPos).toBeCloseTo(3, 1);
       expect(app.previewIndex).toBe(3);
 
-      tick(PLAY_STEP_MS * 30);
-      expect(app.previewIndex).toBe(23);
+      tick(PLAY_MS_PER_HOUR * 30);
+      expect(app.previewPos).toBe(23);
       expect(app.playing).toBeFalse();
       // Closing the page stops its clock and refresh timers, so the test ends with none pending.
       fixture.destroy();

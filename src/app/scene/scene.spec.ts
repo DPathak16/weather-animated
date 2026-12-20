@@ -3,7 +3,7 @@ import type { ForecastResponse, WeatherTheme } from '../core/weather.models';
 import { soundMix } from './ambient-sound.service';
 import { Moon, Sun } from './celestial';
 import { SceneEngine } from './scene-engine';
-import { DEFAULT_SCENE, cloudCover, precipitationLevel, sceneParamsAt, sceneParamsFrom, skyArc } from './scene-params';
+import { DEFAULT_SCENE, addMinutes, cloudCover, precipitationLevel, sceneParamsAt, sceneParamsFrom, skyArc, timelapseScene, timelapseTime } from './scene-params';
 import { SceneParams } from './scene-types';
 import { horizonGlow, skyPalette } from './sky';
 import { makeForecast } from '../testing/forecast-fixture';
@@ -80,7 +80,7 @@ describe('scene parameters', () => {
     // Hour 36 is noon on Dec 20 (sunrise 07:47, sunset 16:44), snowing.
     const noon = sceneParamsAt(f, 36);
     expect(noon).toEqual(jasmine.objectContaining({ theme: 'snow', isNight: false, code: 73, windKmh: 10 }));
-    expect(noon.arc).toBeCloseTo((12.5 * 60 - (7 * 60 + 47)) / (16 * 60 + 44 - (7 * 60 + 47)), 2);
+    expect(noon.arc).toBeCloseTo((12 * 60 - (7 * 60 + 47)) / (16 * 60 + 44 - (7 * 60 + 47)), 2);
     // Hour 26 is 2 AM: night, still overcast.
     expect(sceneParamsAt(f, 26)).toEqual(jasmine.objectContaining({ theme: 'cloudy', isNight: true, code: 3 }));
     // Out-of-range indexes are clamped.
@@ -89,10 +89,53 @@ describe('scene parameters', () => {
 
   it('shows the moon as it will be at that hour', () => {
     const f = makeForecast({ time: '2026-12-19T22:45', code: 0 });
-    // Hour 22 is 10 PM in Toronto (UTC−5); the scene uses the middle of the hour.
-    expect(sceneParamsAt(f, 22).moon).toEqual(moonView(new Date('2026-12-20T03:30Z'), 43.7, -79.4));
+    // Hour 22 is 10 PM in Toronto (UTC−5), and 22.5 half past.
+    expect(sceneParamsAt(f, 22).moon).toEqual(moonView(new Date('2026-12-20T03:00Z'), 43.7, -79.4));
+    expect(sceneParamsAt(f, 22.5).moon).toEqual(moonView(new Date('2026-12-20T03:30Z'), 43.7, -79.4));
     // By 5 AM the moon has set.
     expect(sceneParamsAt(f, 29).moon.altitude).toBeLessThan(0);
+  });
+
+  it('glides between hours: the sun moves on, temperature and wind blend', () => {
+    const f = makeForecast({ time: '2026-12-19T22:45', code: 3, hourlyCodes: (i) => (i >= 41 ? 61 : 3) });
+    const h = f.hourly;
+    // Between 1 PM and 2 PM on Dec 20 (hours 37 and 38).
+    const a = sceneParamsAt(f, 37);
+    const mid = sceneParamsAt(f, 37.25);
+    const b = sceneParamsAt(f, 38);
+    expect(mid.arc).toBeGreaterThan(a.arc);
+    expect(mid.arc).toBeLessThan(b.arc);
+    expect(mid.tempC).toBeCloseTo(h.temperature_2m[37] * 0.75 + h.temperature_2m[38] * 0.25, 5);
+    expect(mid.windKmh).toBeCloseTo(h.wind_speed_10m[37] * 0.75 + h.wind_speed_10m[38] * 0.25, 5);
+    // The weather is the nearest hour's: rain from 5 PM (hour 41) shows from 4:30.
+    expect(sceneParamsAt(f, 40.4).code).toBe(3);
+    expect(sceneParamsAt(f, 40.6).code).toBe(61);
+  });
+
+  it('turns day into night at the real sunset, not on the hour', () => {
+    const f = makeForecast({ time: '2026-12-19T22:45', code: 0 });
+    // Sunset on Dec 20 is 16:44; the hourly flags still say day for the 4 PM hour.
+    expect(sceneParamsAt(f, 40.5).isNight).toBeFalse(); // 4:30 PM
+    expect(sceneParamsAt(f, 40.9).isNight).toBeTrue(); // 4:54 PM
+  });
+
+  it('runs the time-lapse from now through the next hour and on', () => {
+    const f = makeForecast({ time: '2026-12-19T22:45', code: 3, hourlyCodes: (i) => (i >= 23 ? 0 : 3) });
+    const start = 22; // 10 PM
+    const now = new Date('2026-12-20T03:45Z');
+    expect(timelapseScene(f, start, 0, now)).toEqual(sceneParamsFrom(f, now));
+    expect(timelapseTime(f, start, 0)).toBe('2026-12-19T22:45');
+    // From 10:45 PM now to 11 PM: a quarter of the way is about 10:49.
+    expect(timelapseTime(f, start, 0.25)).toBe('2026-12-19T22:49');
+    expect(timelapseScene(f, start, 0.25, now).code).toBe(3); // still the current weather
+    expect(timelapseScene(f, start, 0.75, now).code).toBe(0); // the next hour's
+    expect(timelapseScene(f, start, 1, now)).toEqual(sceneParamsAt(f, 23, now));
+    expect(timelapseTime(f, start, 3.5)).toBe('2026-12-20T01:30');
+  });
+
+  it('adds minutes to local times', () => {
+    expect(addMinutes('2026-12-19T23:50', 20)).toBe('2026-12-20T00:10');
+    expect(addMinutes('2026-12-20T07:00', 0)).toBe('2026-12-20T07:00');
   });
 
   it('warms the sky near sunrise and sunset only', () => {

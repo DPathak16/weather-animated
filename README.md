@@ -12,7 +12,7 @@ The weather for any city, on an animated sky that matches it: rain when it's rai
 - **Current weather:** the local date and time, temperature, condition, today's high and low, and what it feels like.
 - **A heads-up on rain and snow**, such as "Rain likely around 4 PM (70% chance)" or "Snow easing around 1 AM", and how tomorrow compares with today.
 - **Next 24 hours:** an animated icon, the chance of rain and a temperature curve for each hour.
-- **Sky time-lapse:** drag the slider, tap an hour or press **Play the day**, and the animated sky changes to that hour's weather: rain arriving, the sun setting, the stars coming out. The sounds follow along.
+- **Sky time-lapse:** drag the slider, tap an hour or press **Play the day**, and the animated sky glides through the coming hours: rain arriving, the sun setting at the real sunset, the moon rising, the stars coming out. Between hours the sun and moon keep moving and the temperature and wind blend, with a playhead gliding across the strip. Arrow keys step an hour at a time. The sounds follow along.
 - **7-day forecast** with a coloured bar for each day's temperature range and a marker for right now.
 - **Details:** feels like, humidity, wind (with a compass and gusts), UV index, visibility, pressure, and sunrise and sunset with the sun's position on its arc.
 - **Air quality:** the US Air Quality Index on a colour scale with what it means for you, fine dust (PM2.5, PM10), ozone and NO₂, a warning if the air gets worse later in the day, and pollen levels where there's a pollen forecast (Europe).

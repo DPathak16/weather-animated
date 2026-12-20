@@ -255,6 +255,13 @@
           </div>
           <div #hourStrip class="no-scrollbar overflow-x-auto px-2" tabindex="0" aria-label="Hourly forecast, scrolls sideways">
             <div class="relative" [style.width.px]="spark.width">
+              @if (previewPos != null) {
+                <!-- The playhead: glides across the hours as the time-lapse moves. -->
+                <div
+                  class="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 rounded-full bg-linear-to-b from-white/0 via-white/80 to-white/0 shadow-[0_0_12px_rgba(255,255,255,0.6)]"
+                  [style.left.px]="playheadX()"
+                ></div>
+              }
               <div class="flex">
                 @for (h of hours; track $index) {
                   <button
@@ -299,12 +306,13 @@
               class="range-sky flex-1"
               min="0"
               [max]="hours.length - 1"
-              step="1"
-              [value]="previewIndex ?? 0"
+              step="0.01"
+              [value]="previewPos ?? 0"
               [style.--fill]="sliderFill() + '%'"
               aria-label="Show the sky hour by hour"
               [attr.aria-valuetext]="sliderText()"
               (input)="onSlider($event)"
+              (keydown)="onSliderKey($event)"
             />
             <span class="w-11 text-right text-xs font-medium text-white/60">{{ hours[hours.length - 1].label }}</span>
           </div>
@@ -312,7 +320,7 @@
             <div class="mx-4 mt-3 flex items-center gap-3 rounded-2xl bg-white/10 py-2 pl-3 pr-2 text-sm animate-fade">
               <img [src]="ph.icon" alt="" class="-my-1 size-9 shrink-0" />
               <p class="min-w-0 flex-1">
-                The sky is showing <span class="font-semibold">{{ ph.label }}</span>: {{ labelFor(ph.code) }}, {{ t(ph.tempC) }}
+                The sky is showing <span class="font-semibold tabular-nums">{{ previewTime() }}</span>: {{ labelFor(scene.code) }}, {{ t(scene.tempC) }}
               </p>
               <button type="button" class="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow transition hover:bg-white/90" (click)="backToNow()">
                 Back to now
