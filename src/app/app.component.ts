@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Title } from '@angular/platform-browser';
 import { Subject, catchError, debounceTime, distinctUntilChanged, interval, of, switchMap, takeUntil } from 'rxjs';
 
 import { AirView, buildAirView } from './core/air-quality';
@@ -8,6 +9,9 @@ import { LightWindow, MoonPanel, lightWindows, moonPanel } from './core/almanac'
 import { Nowcast, nowcast } from './core/nowcast';
 import { Activity, WearAdvice, goodDayFor, whatToWear } from './core/advice';
 import { Normal, normalFor, versusNormal } from './core/normals';
+import { POPULAR_PLACES_LIST } from './core/places';
+import { drawShareCard } from './core/share-card';
+import { CompareComponent } from './features/compare.component';
 import { Insight, Sparkline, SunInfo, precipInsight, sparkline, sunInfo, tempColor } from './core/insights';
 import { SettingsService, samePlace } from './core/settings.service';
 import {
@@ -44,14 +48,8 @@ import { WeatherSceneComponent } from './scene/weather-scene.component';
 export const HOUR_COL = 68;
 
 /** Quick picks shown before anything has been searched. */
-export const POPULAR_PLACES: Suggestion[] = [
-  { name: 'Toronto', subtitle: 'Ontario, Canada', lat: 43.70011, lon: -79.4163 },
-  { name: 'London', subtitle: 'England, United Kingdom', lat: 51.50853, lon: -0.12574 },
-  { name: 'Tokyo', subtitle: 'Japan', lat: 35.6895, lon: 139.69171 },
-  { name: 'New York', subtitle: 'New York, United States', lat: 40.71427, lon: -74.00597 },
-  { name: 'Reykjavík', subtitle: 'Iceland', lat: 64.13548, lon: -21.89541 },
-  { name: 'Mumbai', subtitle: 'Maharashtra, India', lat: 19.07283, lon: 72.88261 },
-];
+export const POPULAR_PLACES: Suggestion[] = POPULAR_PLACES_LIST;
+const APP_NAME = 'What Is My Weather';
 
 const REFRESH_MS = 15 * 60_000;
 /** Playing the day: how long each hour takes, and how often the sky moves on. */
@@ -65,7 +63,7 @@ const placeKey = (p: Suggestion) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, WeatherSceneComponent],
+  imports: [DecimalPipe, FormsModule, WeatherSceneComponent, CompareComponent],
   templateUrl: './app.component.html',
 })
 export class AppComponent implements OnDestroy {
@@ -98,6 +96,10 @@ export class AppComponent implements OnDestroy {
   /** The usual high and low for today, from the last ten years; null until it loads. */
   normal: Normal | null = null;
   wear: WearAdvice | null = null;
+  /** A short note after sharing, such as "Picture saved". */
+  shareNote = '';
+  sharing = false;
+  private shareTimer?: ReturnType<typeof setTimeout>;
   /** The coldest low and warmest high of the week, for the temperature bars. */
   weekMin = 0;
   weekMax = 0;
@@ -154,6 +156,7 @@ export class AppComponent implements OnDestroy {
     private weather: WeatherService,
     private sound: AmbientSoundService,
     readonly settings: SettingsService,
+    private title: Title,
   ) {
     this.query$
       .pipe(
@@ -182,6 +185,7 @@ export class AppComponent implements OnDestroy {
         this.refreshFavorites();
       });
 
+    this.updateTitle();
     // Pick up where the last visit left off.
     const last = this.settings.recents()[0];
     if (last) this.choose(last);
@@ -284,6 +288,13 @@ export class AppComponent implements OnDestroy {
 
   setUnits(units: Units) {
     this.settings.setUnits(units);
+    this.updateTitle();
+  }
+
+  /** The browser tab shows the temperature and place, such as "2° Toronto · What Is My Weather". */
+  private updateTitle() {
+    const f = this.forecast;
+    this.title.setTitle(f && this.selectedPlace ? `${this.t(f.current.temperature_2m)} ${this.selectedPlace.name} · ${APP_NAME}` : APP_NAME);
   }
 
   /** Sound has to start from a click: browsers block audio until the person interacts. */
@@ -393,6 +404,7 @@ export class AppComponent implements OnDestroy {
       this.scene = sceneParamsFrom(data);
     }
     this.sound.setScene(this.scene);
+    this.updateTitle();
   }
 
   private briefFrom(data: ForecastResponse): BriefWeather {
@@ -633,6 +645,70 @@ export class AppComponent implements OnDestroy {
     const left = Math.max(0, center - strip.clientWidth / 2);
     if (smooth && typeof strip.scrollTo === 'function') strip.scrollTo({ left, behavior: 'smooth' });
     else strip.scrollLeft = left;
+  }
+
+  // ─── Share ─────────────────────────────────────────────────────────────────
+
+  /**
+   * Makes a picture of the weather (the sky as it is now, the temperature and the next days) and
+   * opens the device's share sheet with it, or saves it where sharing files isn't possible.
+   */
+  async shareWeather() {
+    const f = this.forecast;
+    const place = this.selectedPlace;
+    if (!f || !place || this.sharing) return;
+    this.sharing = true;
+    try {
+      const sky = document.querySelector<HTMLCanvasElement>('app-weather-scene canvas');
+      const blob = await drawShareCard(sky, {
+        place: place.name,
+        subtitle: place.subtitle,
+        when: `${this.localDate()} · ${this.localTime()}`,
+        temp: this.t(f.current.temperature_2m),
+        label: this.label(),
+        details: `H ${this.t(this.today()?.hiC)} · L ${this.t(this.today()?.loC)} · Feels like ${this.t(f.current.apparent_temperature)}`,
+        icon: this.heroIcon(),
+        days: this.days.slice(1, 6).map((d) => ({ name: d.dayName, icon: d.icon, hi: this.t(d.hiC), lo: this.t(d.loC) })),
+        footer: `${APP_NAME} · ${location.host}`,
+      });
+      const name = `weather-${place.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      const text = `${place.name}: ${this.t(f.current.temperature_2m, true)}, ${this.label()}`;
+      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      if (nav.canShare?.({ files: [file] }) && typeof nav.share === 'function') {
+        try {
+          await nav.share({ files: [file], title: APP_NAME, text });
+          this.flashShare('Shared');
+        } catch (e) {
+          if ((e as DOMException)?.name !== 'AbortError') this.saveFile(blob, name);
+        }
+      } else {
+        this.saveFile(blob, name);
+      }
+    } catch {
+      this.flashShare('Couldn’t make the picture');
+    } finally {
+      this.sharing = false;
+    }
+  }
+
+  private saveFile(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    this.flashShare('Picture saved');
+  }
+
+  private flashShare(note: string) {
+    this.shareNote = note;
+    this.status = `${note}.`;
+    clearTimeout(this.shareTimer);
+    this.shareTimer = setTimeout(() => (this.shareNote = ''), 3000);
   }
 
   // ─── Full-screen sky ───────────────────────────────────────────────────────
@@ -954,6 +1030,7 @@ export class AppComponent implements OnDestroy {
   ngOnDestroy() {
     this.exitAmbient();
     clearTimeout(this.ambientTimer);
+    clearTimeout(this.shareTimer);
     this.destroy$.next();
     this.destroy$.complete();
     if (this.sound.enabled) this.sound.disable();

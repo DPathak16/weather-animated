@@ -223,6 +223,21 @@
                 </svg>
               </button>
             }
+            <button
+              type="button"
+              class="glass grid size-10 shrink-0 place-items-center rounded-full transition hover:scale-110 hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60"
+              aria-label="Share a picture of the weather"
+              title="Share a picture of the weather"
+              [disabled]="sharing"
+              (click)="shareWeather()"
+            >
+              <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" /><path d="M6 11H5a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V12a1 1 0 0 0-1-1h-1" />
+              </svg>
+            </button>
+            @if (shareNote) {
+              <span class="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-900 shadow animate-fade" role="status">{{ shareNote }}</span>
+            }
           </div>
           @if (selectedPlace?.subtitle) {
             <p class="mt-0.5 text-white/75 text-shadow-sm">{{ selectedPlace?.subtitle }}</p>
@@ -623,6 +638,13 @@
           </div>
           </div>
         </section>
+      }
+
+      <!-- ─── Compare ────────────────────────────────────────────────────── -->
+      @if (selectedPlace) {
+        <div class="animate-rise [animation-delay:580ms]">
+          <app-compare [place]="selectedPlace" [forecast]="f" [units]="units" />
+        </div>
       }
     </main>
   } @empty {

@@ -415,6 +415,57 @@ describe('AppComponent', () => {
     expect(plan.textContent).toContain('Too cool');
   });
 
+  it('puts the temperature and place in the browser tab', () => {
+    create();
+    fixture.detectChanges();
+    expect(document.title).toBe('What Is My Weather');
+    loadToronto(3, 0);
+    expect(document.title).toBe('0° Toronto · What Is My Weather');
+    app.setUnits('imperial');
+    expect(document.title).toBe('33° Toronto · What Is My Weather');
+  });
+
+  it('makes a picture of the weather to share, or saves it', async () => {
+    create();
+    loadToronto(0, 1);
+    // No share sheet here: it falls back to saving the picture.
+    const nav = navigator as Navigator & { canShare?: unknown };
+    const canShare = spyOn(nav as { canShare: () => boolean }, 'canShare' as never).and.returnValue(false as never);
+    const clicks: string[] = [];
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      clicks.push(this.download);
+    });
+    await app.shareWeather();
+    fixture.detectChanges();
+    expect(canShare).toHaveBeenCalled();
+    expect(clicks).toEqual(['weather-toronto.png']);
+    expect(el().textContent).toContain('Picture saved');
+  });
+
+  it('compares the city with another one', () => {
+    create();
+    loadToronto(3, 0);
+    const card = () => el().querySelector('[aria-labelledby="compare-title"]')!;
+    const tokyoChip = Array.from(card().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Tokyo')!;
+    // The city on screen isn't offered.
+    expect(Array.from(card().querySelectorAll('li button')).map((b) => b.textContent?.trim())).not.toContain('Toronto');
+    tokyoChip.click();
+    const req = http.expectOne((r) => r.url === FORECAST_URL && r.params.get('latitude') === '35.6895');
+    const tokyo = makeForecast({ code: 0, tempC: 9, isDay: 1, time: '2026-12-20T12:45' });
+    tokyo.utc_offset_seconds = 32_400;
+    req.flush(tokyo);
+    fixture.detectChanges();
+    const text = card().textContent!;
+    expect(text).toContain('Toronto');
+    expect(text).toContain('Tokyo');
+    expect(text).toContain('Clear sky');
+    expect(text).toContain('12:45 PM (14 h ahead)');
+    expect(card().querySelectorAll('table tbody tr').length).toBe(10);
+    button('Compare another').click();
+    fixture.detectChanges();
+    expect(card().querySelector('table')).toBeNull();
+  });
+
   // ─── Full-screen sky ─────────────────────────────────────────────────────
 
   describe('full-screen sky', () => {
