@@ -1,3 +1,4 @@
+import { MoonView, STARS_ICON, moonAt, moonIcon } from './moon';
 import type { DayForecast, ForecastResponse, HourForecast, WeatherTheme } from './weather.models';
 
 /** The animated scene for a WMO weather code, ignoring the time of day. */
@@ -63,7 +64,9 @@ export function weatherLabel(code: number): string {
 }
 
 /** The animated Meteocons icon for a WMO weather code, by day or by night. */
-export function weatherIcon(code: number, isDay = true): string {
+export function weatherIcon(code: number, isDay = true, moon?: MoonView | null): string {
+  // A clear night shows the real moon as it looks, or just stars while the moon is down.
+  if (code === 0 && !isDay && moon) return moon.altitude > 0 ? moonIcon(moon) : STARS_ICON;
   const dn = isDay ? 'day' : 'night';
   let name: string;
   if (code === 0) name = `clear-${dn}`;
@@ -158,10 +161,12 @@ export function buildHours(f: ForecastResponse, count = 24): HourForecast[] {
   const h = f.hourly;
   return h.time.slice(start, start + count).map((time, j) => {
     const i = start + j;
+    const code = h.weather_code[i];
+    const isDay = h.is_day[i] !== 0;
     return {
       label: j === 0 ? 'Now' : hourLabel(time),
-      code: h.weather_code[i],
-      icon: weatherIcon(h.weather_code[i], h.is_day[i] !== 0),
+      code,
+      icon: weatherIcon(code, isDay, code === 0 && !isDay ? moonAt(f, time) : null),
       tempC: h.temperature_2m[i],
       precip: h.precipitation_probability[i] ?? 0,
     };

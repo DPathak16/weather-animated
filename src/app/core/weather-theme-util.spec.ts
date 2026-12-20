@@ -1,4 +1,5 @@
 import { makeForecast } from '../testing/forecast-fixture';
+import { STARS_ICON, moonIcon, moonView } from './moon';
 import { buildDays, buildHours, clockTime, dayName, shortDate, themeFromOpenMeteo, weatherIcon } from './weather-theme-util';
 
 describe('themeFromOpenMeteo', () => {
@@ -58,6 +59,15 @@ describe('forecast day formatting', () => {
     expect(weatherIcon(12345)).toBe('icons/not-available.svg');
   });
 
+  it('shows the real moon on a clear night, or stars while it is down', () => {
+    const up = { fraction: 0.8, phase: 0.35, litAngle: 0.3, faceAngle: 0, arc: 0.5, altitude: 40 };
+    expect(weatherIcon(0, false, up)).toBe(moonIcon(up));
+    expect(weatherIcon(0, false, { ...up, altitude: -5 })).toBe(STARS_ICON);
+    // Only on a clear night.
+    expect(weatherIcon(0, true, up)).toBe('icons/clear-day.svg');
+    expect(weatherIcon(2, false, up)).toBe('icons/partly-cloudy-night.svg');
+  });
+
   it('builds one row per day and copes with missing values', () => {
     const days = buildDays({
       time: ['2026-12-19', '2026-12-20'],
@@ -88,9 +98,22 @@ describe('buildHours', () => {
     expect(hours[0].label).toBe('Now');
     expect(hours[1].label).toBe('11 PM');
     expect(hours[2].label).toBe('12 AM');
-    expect(hours[0].icon).toBe('icons/clear-night.svg');
+    // Toronto, 10 PM on 19 Dec 2026: a waxing gibbous moon high in the sky.
+    expect(hours[0].icon).toBe(moonIcon(moonView(new Date('2026-12-20T03:00Z'), 43.7, -79.4)));
+    // It sets before 4 AM, leaving just the stars.
+    expect(hours[7].label).toBe('5 AM');
+    expect(hours[7].icon).toBe(STARS_ICON);
     // 10 AM the next day is daytime.
     expect(hours[12].label).toBe('10 AM');
     expect(hours[12].icon).toBe('icons/clear-day.svg');
+  });
+
+  it('turns the moon icon the way the moon looks from the place', () => {
+    // Sydney (UTC+11), 10 PM on 19 Dec 2026: the same waxing gibbous moon, lit on the other side.
+    const f = makeForecast({ time: '2026-12-19T22:45', code: 0 });
+    Object.assign(f, { latitude: -33.87, longitude: 151.2, utc_offset_seconds: 39_600 });
+    const sydney = moonView(new Date('2026-12-19T11:00Z'), -33.87, 151.2);
+    expect(buildHours(f)[0].icon).toBe(moonIcon(sydney));
+    expect(Math.cos(sydney.litAngle)).toBeLessThan(0);
   });
 });

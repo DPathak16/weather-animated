@@ -19,6 +19,7 @@ import {
 } from './core/units';
 import { WeatherService } from './core/weather.service';
 import { BriefWeather, DayForecast, ForecastResponse, HourForecast, Suggestion } from './core/weather.models';
+import { moonAt } from './core/moon';
 import { buildDays, buildHours, clockTime, currentHourIndex, weatherIcon, weatherLabel } from './core/weather-theme-util';
 import { AmbientSoundService } from './scene/ambient-sound.service';
 import { DEFAULT_SCENE, sceneParamsAt, sceneParamsFrom } from './scene/scene-params';
@@ -499,8 +500,11 @@ export class AppComponent implements OnDestroy {
   }
 
   heroIcon(): string {
-    const c = this.forecast?.current;
-    return c ? weatherIcon(c.weather_code, c.is_day !== 0) : weatherIcon(1);
+    const f = this.forecast;
+    if (!f) return weatherIcon(1);
+    const c = f.current;
+    const isDay = c.is_day !== 0;
+    return weatherIcon(c.weather_code, isDay, c.weather_code === 0 && !isDay ? moonAt(f, c.time) : null);
   }
 
   placeName(): string {
