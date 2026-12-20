@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { precipKind } from './insights';
 import type { ForecastResponse } from './weather.models';
 import { clockTime } from './weather-theme-util';
@@ -46,7 +47,7 @@ export function nowcast(f: ForecastResponse): Nowcast | null {
     height: s.mm < WET_MM ? 0 : Math.min(100, 12 + (s.mm / 2) * 88),
   }));
   const wetAt = slots.findIndex((s) => s.mm >= WET_MM);
-  if (wetAt < 0) return { text: 'No rain or snow in the next 2 hours.', bars, wet: false };
+  if (wetAt < 0) return { text: t('No rain or snow in the next 2 hours.'), bars, wet: false };
 
   const noun = (i: number) => {
     const kind = precipKind(slots[i].code);
@@ -55,12 +56,14 @@ export function nowcast(f: ForecastResponse): Nowcast | null {
   if (wetAt === 0) {
     const dryAt = slots.findIndex((s) => s.mm < WET_MM);
     const text =
-      dryAt < 0 ? `${noun(0)} for the next 2 hours.` : `${noun(0)} easing around ${clockTime(slots[dryAt].time)}.`;
+      dryAt < 0
+        ? t(`${noun(0)} for the next 2 hours.`)
+        : t(`${noun(0)} easing around {time}.`, { time: clockTime(slots[dryAt].time) });
     return { text, bars, wet: true };
   }
   const inMin = Math.max(5, Math.round((minutesOf(slots[wetAt].time) - nowMin) / 5) * 5);
   return {
-    text: `${noun(wetAt)} starting in about ${inMin} minutes (${clockTime(slots[wetAt].time)}).`,
+    text: t(`${noun(wetAt)} starting in about {min} minutes ({time}).`, { min: inMin, time: clockTime(slots[wetAt].time) }),
     bars,
     wet: true,
   };

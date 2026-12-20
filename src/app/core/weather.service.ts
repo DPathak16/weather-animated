@@ -4,6 +4,7 @@ import { catchError, forkJoin, map, Observable, of } from 'rxjs';
 
 import { EcccResponse, NwsResponse, WeatherAlert, fromEccc, fromNws, inCanadaArea, inUsArea, sortAlerts } from './alerts';
 import { KpEntry } from './aurora';
+import { lang } from './i18n';
 import { ArchiveResponse } from './normals';
 import {
   AirQualityResponse,
@@ -29,7 +30,7 @@ export class WeatherService {
     const params = new HttpParams()
       .set('name', query)
       .set('count', '8')
-      .set('language', 'en')
+      .set('language', lang())
       .set('format', 'json');
 
     return this.http.get<GeoResult>(this.geoUrl, { params }).pipe(

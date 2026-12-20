@@ -3,6 +3,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
 import { AppComponent, HOUR_COL, PLAY_MS_PER_HOUR, PLAY_WEEK_MS_PER_HOUR } from './app.component';
+import { setLang } from './core/i18n';
 import { SettingsService } from './core/settings.service';
 import { AmbientSoundService } from './scene/ambient-sound.service';
 import { FixtureOptions, makeAirQuality, makeForecast } from './testing/forecast-fixture';
@@ -15,7 +16,7 @@ const isExtra = (url: string) =>
   url.startsWith(ARCHIVE_URL) || /weather\.gov|weather\.gc\.ca|swpc\.noaa\.gov|rainviewer/.test(url);
 const TORONTO = { name: 'Toronto', subtitle: 'Ontario, Canada', lat: 43.7, lon: -79.4 };
 const TOKYO = { name: 'Tokyo', subtitle: 'Japan', lat: 35.69, lon: 139.69 };
-const KEYS = ['wa.units', 'wa.recents', 'wa.favorites', 'wa.sound'];
+const KEYS = ['wa.units', 'wa.recents', 'wa.favorites', 'wa.sound', 'wa.lang'];
 
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -41,6 +42,7 @@ describe('AppComponent', () => {
   });
 
   afterEach(() => {
+    setLang('en');
     http.match((r) => isExtra(r.url));
     http.verify();
     KEYS.forEach((k) => localStorage.removeItem(k));
@@ -472,6 +474,37 @@ describe('AppComponent', () => {
     http.expectOne((r) => r.url.startsWith('https://api.weather.gc.ca')).flush({ features: [] });
     fixture.detectChanges();
     expect(el().querySelector('[aria-label="Weather warnings"]')).toBeNull();
+  });
+
+  it('switches the whole page to another language, and remembers it', async () => {
+    create();
+    loadToronto(61, 1);
+    const select = el().querySelector<HTMLSelectElement>('select')!;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['English', 'Español', 'Français', 'हिन्दी']);
+    select.value = 'es';
+    select.dispatchEvent(new Event('change'));
+    // The Spanish translations load on their own.
+    for (let i = 0; i < 100 && document.documentElement.lang !== 'es'; i++) await new Promise((r) => setTimeout(r, 20));
+    fixture.detectChanges();
+    expect(document.documentElement.lang).toBe('es');
+    expect(localStorage.getItem('wa.lang')).toBe('"es"');
+    const text = el().textContent!;
+    expect(text).toContain('Lluvia ligera');
+    expect(text).toContain('Sensación térmica');
+    expect(text).toContain('Próximas 24 horas');
+    expect(text).toContain('Calidad del aire');
+    expect(app.status).toBe('Idioma: Español');
+    // City search asks for names in Spanish.
+    app.onQueryChange('Lon');
+    await new Promise((r) => setTimeout(r, 300));
+    const search = http.expectOne((r) => r.url.includes('geocoding'));
+    expect(search.request.params.get('language')).toBe('es');
+    search.flush({ results: [] });
+
+    await app.setLanguage('en');
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Light rain');
+    expect(el().textContent).toContain('Feels like');
   });
 
   it('puts the temperature and place in the browser tab', () => {

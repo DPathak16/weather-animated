@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { AirQualityResponse } from './weather.models';
 import { hourLabel } from './weather-theme-util';
 
@@ -12,21 +13,21 @@ export interface AqiLevel {
 
 /** The US EPA Air Quality Index bands. */
 export function aqiLevel(aqi: number): AqiLevel {
-  if (aqi <= 50) return { rank: 0, label: 'Good', color: '#6ee7b7', advice: 'Great air today. Enjoy being outside.' };
+  if (aqi <= 50) return { rank: 0, label: 'Good', color: '#6ee7b7', advice: t('Great air today. Enjoy being outside.') };
   if (aqi <= 100)
-    return { rank: 1, label: 'Moderate', color: '#fde047', advice: 'Fine for most people. If you’re very sensitive, take it a little easier outdoors.' };
+    return { rank: 1, label: 'Moderate', color: '#fde047', advice: t('Fine for most people. If you’re very sensitive, take it a little easier outdoors.') };
   if (aqi <= 150)
     return {
       rank: 2,
       label: 'Unhealthy for sensitive groups',
       color: '#fdba74',
-      advice: 'People with asthma or heart conditions, children and older adults should cut back on long outdoor exercise.',
+      advice: t('People with asthma or heart conditions, children and older adults should cut back on long outdoor exercise.'),
     };
   if (aqi <= 200)
-    return { rank: 3, label: 'Unhealthy', color: '#fca5a5', advice: 'Everyone should cut back on long or hard outdoor exercise.' };
+    return { rank: 3, label: 'Unhealthy', color: '#fca5a5', advice: t('Everyone should cut back on long or hard outdoor exercise.') };
   if (aqi <= 300)
-    return { rank: 4, label: 'Very unhealthy', color: '#d8b4fe', advice: 'Avoid long outdoor exercise. Sensitive groups should stay indoors.' };
-  return { rank: 5, label: 'Hazardous', color: '#fda4af', advice: 'Health warning: everyone should avoid being active outdoors.' };
+    return { rank: 4, label: 'Very unhealthy', color: '#d8b4fe', advice: t('Avoid long outdoor exercise. Sensitive groups should stay indoors.') };
+  return { rank: 5, label: 'Hazardous', color: '#fda4af', advice: t('Health warning: everyone should avoid being active outdoors.') };
 }
 
 export type PollenLevelName = 'None' | 'Low' | 'Moderate' | 'High' | 'Very high';
@@ -83,7 +84,11 @@ export function buildAirView(aq: AirQualityResponse): AirView | null {
     }
     const worstAqi = worst >= 0 ? aq.hourly.us_aqi[worst] : null;
     if (worstAqi != null && aqiLevel(worstAqi).rank > level.rank) {
-      peak = `Getting worse later: ${Math.round(worstAqi)} (${aqiLevel(worstAqi).label.toLowerCase()}) around ${hourLabel(aq.hourly.time[worst])}.`;
+      peak = t('Getting worse later: {aqi} ({level}) around {time}.', {
+        aqi: Math.round(worstAqi),
+        level: t(aqiLevel(worstAqi).label).toLowerCase(),
+        time: hourLabel(aq.hourly.time[worst]),
+      });
     }
   }
 

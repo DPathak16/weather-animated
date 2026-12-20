@@ -14,6 +14,7 @@ import { HttpClient } from '@angular/common/http';
 import type * as Leaflet from 'leaflet';
 import { firstValueFrom } from 'rxjs';
 
+import { TrPipe, t } from '../core/i18n';
 import { RADAR_MAX_ZOOM, RadarFrame, RainViewerMaps, radarFrames, radarLabel, radarTiles } from '../core/radar';
 
 const STEP_MS = 550;
@@ -29,6 +30,7 @@ const RADAR_OPACITY = 0.8;
 @Component({
   selector: 'app-radar',
   standalone: true,
+  imports: [TrPipe],
   // Leaflet's own styles, loaded with this component only; they must reach the map's elements.
   styleUrl: '../../../node_modules/leaflet/dist/leaflet.css',
   encapsulation: ViewEncapsulation.None,
@@ -37,7 +39,7 @@ const RADAR_OPACITY = 0.8;
       <div class="flex items-center gap-3">
         <h2 id="radar-title" class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60">
           <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><path d="M12 12 18.5 5.5" /></svg>
-          Rain radar
+          {{ 'Rain radar' | tr }}
         </h2>
         <span class="ml-auto text-xs tabular-nums text-white/75">{{ label }}</span>
       </div>
@@ -45,7 +47,7 @@ const RADAR_OPACITY = 0.8;
         #map
         class="radar-map relative mt-3 h-72 overflow-hidden rounded-2xl bg-slate-900/70 sm:h-96"
         role="region"
-        [attr.aria-label]="'Map of rain and snow around ' + name"
+        [attr.aria-label]="'Map of rain and snow around {city}' | tr: { city: name }"
       ></div>
       @if (status) {
         <p class="mt-2 text-sm text-white/80">{{ status }}</p>
@@ -55,7 +57,7 @@ const RADAR_OPACITY = 0.8;
           <button
             type="button"
             class="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 transition hover:bg-white/25"
-            [attr.aria-label]="playing ? 'Pause the radar' : 'Play the radar'"
+            [attr.aria-label]="(playing ? 'Pause the radar' : 'Play the radar') | tr"
             (click)="toggle()"
           >
             @if (playing) {
@@ -70,14 +72,14 @@ const RADAR_OPACITY = 0.8;
             min="0"
             [max]="frames.length - 1"
             [value]="index"
-            aria-label="Radar time"
+            [attr.aria-label]="'Radar time' | tr"
             [attr.aria-valuetext]="label"
             (input)="seek($event)"
           />
         </div>
       }
       <p class="mt-2 text-[11px] text-white/55">
-        The last two hours, every 10 minutes. Where there's no weather radar nearby, the map stays clear.
+        {{ 'The last two hours, every 10 minutes. Where there’s no weather radar nearby, the map stays clear.' | tr }}
       </p>
     </section>
   `,
@@ -205,7 +207,7 @@ export class RadarComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (this.destroyed) return;
     const frames = radarFrames(maps);
     if (!maps || !frames.length) {
-      this.status = navigator.onLine ? 'The radar isn’t available right now.' : 'The radar needs an internet connection.';
+      this.status = navigator.onLine ? t('The radar isn’t available right now.') : t('The radar needs an internet connection.');
       this.update();
       return;
     }

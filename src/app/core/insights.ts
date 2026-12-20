@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { HourForecast } from './weather.models';
 
 type Kind = 'rain' | 'snow' | 'drizzle' | 'storms' | null;
@@ -26,14 +27,17 @@ export interface Insight {
 
 /** A one-line look at the next 24 hours: when rain or snow starts or stops. */
 export function precipInsight(hours: HourForecast[]): Insight {
-  if (!hours.length) return { icon: 'icons/umbrella.svg', text: 'No hourly forecast available.' };
+  if (!hours.length) return { icon: 'icons/umbrella.svg', text: t('No hourly forecast available.') };
   const now = precipKind(hours[0].code);
   if (now) {
     const stop = hours.findIndex((h, i) => i > 0 && !precipKind(h.code) && h.precip < 40);
     const noun = NOUN[now];
     return {
       icon: now === 'snow' ? 'icons/snowflake.svg' : 'icons/umbrella.svg',
-      text: stop > 0 ? `${noun} easing around ${hours[stop].label}.` : `${noun} for the next 24 hours.`,
+      text:
+        stop > 0
+          ? t(`${noun} easing around {time}.`, { time: hours[stop].label })
+          : t(`${noun} for the next 24 hours.`),
     };
   }
   const start = hours.findIndex((h) => !!precipKind(h.code) && h.precip >= 40);
@@ -41,13 +45,13 @@ export function precipInsight(hours: HourForecast[]): Insight {
     const kind = precipKind(hours[start].code)!;
     return {
       icon: kind === 'snow' ? 'icons/snowflake.svg' : 'icons/umbrella.svg',
-      text: `${NOUN[kind]} likely around ${hours[start].label} (${hours[start].precip}% chance).`,
+      text: t(`${NOUN[kind]} likely around {time} ({chance}% chance).`, { time: hours[start].label, chance: hours[start].precip }),
     };
   }
   const maxChance = Math.max(...hours.map((h) => h.precip));
   return {
     icon: 'icons/clear-day.svg',
-    text: maxChance >= 20 ? `Mostly dry; at most a ${maxChance}% chance of showers.` : 'Dry for the next 24 hours.',
+    text: maxChance >= 20 ? t('Mostly dry; at most a {chance}% chance of showers.', { chance: maxChance }) : t('Dry for the next 24 hours.'),
   };
 }
 
@@ -112,7 +116,7 @@ export function sunInfo(nowIso: string, sunrise?: string, sunset?: string): SunI
   if (now == null || rise == null || set == null || set <= rise) return null;
   const length = set - rise;
   const progress = now >= rise && now <= set ? (now - rise) / length : null;
-  return { progress, daylight: `${Math.floor(length / 60)}h ${length % 60}m of daylight` };
+  return { progress, daylight: t('{h}h {m}m of daylight', { h: Math.floor(length / 60), m: length % 60 }) };
 }
 
 /** Hue stops by temperature in °C: deep blue when freezing, teal when cool, yellow when warm, red when hot. */

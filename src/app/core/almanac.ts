@@ -1,3 +1,4 @@
+import { t as tr } from './i18n';
 import { getMoonIllumination, getMoonPosition, getPosition } from 'suncalc';
 
 import { MoonView, moonView } from './moon';
@@ -70,7 +71,7 @@ const PHASES: [number, string][] = [
 
 /** The everyday name of a moon phase (0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter). */
 export function phaseName(phase: number): string {
-  return PHASES.find(([end]) => phase < end)![1];
+  return tr(PHASES.find(([end]) => phase < end)![1]);
 }
 
 /** The next moment the moon is full, searched up to 31 days ahead. */
@@ -129,11 +130,11 @@ export function moonPanel(f: ForecastResponse, now = new Date()): MoonPanel | nu
   const dayOf = (x: number) => localIso(x, offset).slice(0, 10);
   const today = dayOf(t);
   let fullNote: string;
-  if (dayOf(full.getTime()) === today || (last.getTime() <= t && dayOf(last.getTime()) === today)) fullNote = 'Full moon today';
-  else if (last.getTime() <= t && dayOf(last.getTime()) === dayOf(t - DAY)) fullNote = 'Full moon was last night';
+  if (dayOf(full.getTime()) === today || (last.getTime() <= t && dayOf(last.getTime()) === today)) fullNote = tr('Full moon today');
+  else if (last.getTime() <= t && dayOf(last.getTime()) === dayOf(t - DAY)) fullNote = tr('Full moon was last night');
   else {
     const n = Math.max(1, Math.round(days));
-    fullNote = `Next full moon ${longDate(fullDay)} (in ${n} day${n === 1 ? '' : 's'})`;
+    fullNote = tr(n === 1 ? 'Next full moon {date} (in 1 day)' : 'Next full moon {date} (in {n} days)', { date: longDate(fullDay), n });
   }
   return {
     name: phaseName(illum.phase),

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Units, toUnitTemp } from './units';
 
 /** Open-Meteo's archive: one value per day for the last ten full years. */
@@ -48,6 +49,8 @@ export function normalFor(archive: ArchiveResponse, isoDate: string, window = 7)
 export function versusNormal(todayHiC: number | null | undefined, normal: Normal | null, units: Units): string {
   if (todayHiC == null || !normal) return '';
   const diff = Math.round(toUnitTemp(todayHiC, units) - toUnitTemp(normal.hiC, units));
-  if (Math.abs(diff) <= 1) return 'About average for this time of year.';
-  return `${Math.abs(diff)}° ${diff > 0 ? 'warmer' : 'colder'} than usual for this time of year.`;
+  if (Math.abs(diff) <= 1) return t('About average for this time of year.');
+  return t(diff > 0 ? '{n}° warmer than usual for this time of year.' : '{n}° colder than usual for this time of year.', {
+    n: Math.abs(diff),
+  });
 }

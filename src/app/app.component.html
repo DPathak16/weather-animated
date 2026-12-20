@@ -15,14 +15,14 @@
       <input
         type="text"
         role="combobox"
-        aria-label="Search for a city"
+        [attr.aria-label]="'Search for a city' | tr"
         aria-autocomplete="list"
         aria-controls="city-list"
         [attr.aria-expanded]="dropdownOpen()"
         [attr.aria-activedescendant]="dropdownOpen() && activeIndex >= 0 ? 'city-' + activeIndex : null"
         autocomplete="off"
         spellcheck="false"
-        placeholder="Search for a city"
+        [placeholder]="'Search for a city' | tr"
         class="glass w-full rounded-2xl py-3 pl-10 pr-10 text-[15px] outline-none transition placeholder:text-white/60 focus:bg-slate-900/55 focus:ring-2 focus:ring-white/35"
         [ngModel]="cityQuery"
         (ngModelChange)="onQueryChange($event)"
@@ -38,7 +38,7 @@
         <div
           id="city-list"
           role="listbox"
-          aria-label="Places"
+          [attr.aria-label]="'Places' | tr"
           class="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-white/15 bg-slate-900/85 p-1.5 shadow-2xl backdrop-blur-xl animate-fade"
           (mousedown)="$event.preventDefault()"
         >
@@ -72,7 +72,7 @@
                 <button
                   type="button"
                   class="rounded-full p-1.5 text-white/50 opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
-                  [attr.aria-label]="'Remove ' + s.name + ' from recent places'"
+                  [attr.aria-label]="'Remove {city} from recent places' | tr: { city: s.name }"
                   (click)="removeRecent(s, $event)"
                 >
                   <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -84,8 +84,23 @@
       }
     </div>
 
-    <div class="ml-auto flex items-center gap-2 sm:ml-0">
-      <div class="glass flex rounded-full p-1 text-sm font-medium" role="group" aria-label="Temperature units">
+    <div class="ml-auto flex items-center gap-1.5 sm:ml-0 sm:gap-2">
+      <!-- The language: a globe and "ES" on phones, the full name on wider screens; the real select sits on top, unseen. -->
+      <label class="glass relative flex items-center gap-1.5 rounded-full py-2.5 pl-2.5 pr-3 text-sm font-medium focus-within:ring-2 focus-within:ring-white/60">
+        <svg class="size-4 text-white/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z" /></svg>
+        <span aria-hidden="true"><span class="uppercase sm:hidden">{{ lang }}</span><span class="max-sm:hidden">{{ langName() }}</span></span>
+        <select
+          class="absolute inset-0 cursor-pointer appearance-none rounded-full opacity-0"
+          [attr.aria-label]="'Language' | tr"
+          (change)="onLanguage($event)"
+        >
+          @for (l of langs; track l.code) {
+            <option class="bg-slate-800 text-white" [value]="l.code" [selected]="l.code === lang" [attr.lang]="l.code">{{ l.name }}</option>
+          }
+        </select>
+      </label>
+
+      <div class="glass flex rounded-full p-1 text-sm font-medium" role="group" [attr.aria-label]="'Temperature units' | tr">
         <button
           type="button"
           class="rounded-full px-3 py-1.5 transition"
@@ -106,9 +121,9 @@
       <button
         type="button"
         class="grid size-11 place-items-center rounded-full transition hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white"
-        aria-label="Weather sounds"
+        [attr.aria-label]="'Weather sounds' | tr"
         [attr.aria-pressed]="soundOn"
-        [title]="soundOn ? 'Turn weather sounds off' : 'Turn weather sounds on'"
+        [title]="(soundOn ? 'Turn weather sounds off' : 'Turn weather sounds on') | tr"
         (click)="toggleSound()"
       >
         <svg viewBox="0 0 24 24" class="size-5" aria-hidden="true">
@@ -124,7 +139,7 @@
       <button
         type="button"
         class="-ml-1.5 grid h-11 w-6 place-items-center rounded-r-full pr-1 text-white/75 transition hover:text-white focus-visible:outline-2 focus-visible:outline-white"
-        aria-label="Sound settings"
+        [attr.aria-label]="'Sound settings' | tr"
         aria-haspopup="dialog"
         [attr.aria-expanded]="soundPanel"
         (click)="soundPanel = !soundPanel"
@@ -135,9 +150,9 @@
         <div
           class="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/15 bg-slate-900/90 p-4 shadow-2xl backdrop-blur-xl animate-fade"
           role="dialog"
-          aria-label="Sound settings"
+          [attr.aria-label]="'Sound settings' | tr"
         >
-          <label class="block text-xs font-semibold uppercase tracking-wider text-white/60" for="sound-volume">Volume</label>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-white/60" for="sound-volume">{{ 'Volume' | tr }}</label>
           <input
             id="sound-volume"
             type="range"
@@ -149,12 +164,12 @@
             [style.--fill]="settings.sound().volume * 100 + '%'"
             (input)="setVolume($event)"
           />
-          <p class="mt-3 text-xs font-semibold uppercase tracking-wider text-white/60">Sounds</p>
+          <p class="mt-3 text-xs font-semibold uppercase tracking-wider text-white/60">{{ 'Sounds' | tr }}</p>
           <ul class="mt-1">
             @for (part of soundPartList; track part.key) {
               <li>
                 <label class="flex cursor-pointer items-center justify-between gap-3 py-1.5 text-sm">
-                  {{ part.label }}
+                  {{ part.label | tr }}
                   <input
                     type="checkbox"
                     role="switch"
@@ -168,7 +183,7 @@
             }
           </ul>
           @if (!soundOn) {
-            <p class="mt-2 text-xs text-white/60">Sound is off. Press the speaker to turn it on.</p>
+            <p class="mt-2 text-xs text-white/60">{{ 'Sound is off. Press the speaker to turn it on.' | tr }}</p>
           }
         </div>
       }
@@ -178,8 +193,8 @@
         <button
           type="button"
           class="glass grid size-11 place-items-center rounded-full transition hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white"
-          aria-label="Full-screen sky"
-          title="Full-screen sky"
+          [attr.aria-label]="'Full-screen sky' | tr"
+          [attr.title]="'Full-screen sky' | tr"
           (click)="enterAmbient()"
         >
           <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -191,8 +206,8 @@
       <button
         type="button"
         class="glass grid size-11 place-items-center rounded-full transition hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
-        aria-label="Use my location"
-        title="Use my location"
+        [attr.aria-label]="'Use my location' | tr"
+        [attr.title]="'Use my location' | tr"
         [disabled]="loading"
         (click)="useMyLocation()"
       >
@@ -206,7 +221,7 @@
   <p class="sr-only" aria-live="polite">{{ status }}</p>
 
   @if (settings.favorites().length) {
-    <nav aria-label="Saved cities" class="no-scrollbar -mx-4 -my-2 flex gap-2 overflow-x-auto px-4 py-2 animate-fade sm:-mx-6 sm:px-6">
+    <nav [attr.aria-label]="'Saved cities' | tr" class="no-scrollbar -mx-4 -my-2 flex gap-2 overflow-x-auto px-4 py-2 animate-fade sm:-mx-6 sm:px-6">
       @for (p of settings.favorites(); track p.lat + ',' + p.lon) {
         <div class="group relative shrink-0">
           <button
@@ -223,7 +238,7 @@
           <button
             type="button"
             class="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-900/80 text-white/80 opacity-0 shadow transition hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
-            [attr.aria-label]="'Remove ' + p.name + ' from saved cities'"
+            [attr.aria-label]="'Remove {city} from saved cities' | tr: { city: p.name }"
             (click)="removeSaved(p, $event)"
           >
             <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -236,7 +251,7 @@
   @if (offline && forecast) {
     <div class="glass mx-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm animate-rise" role="status">
       <svg class="size-4 text-sky-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19h.01M3 3l18 18" /></svg>
-      You’re offline. Showing the forecast saved at {{ updatedAt() }}.
+      {{ 'You’re offline. Showing the forecast saved at {time}.' | tr: { time: updatedAt() } }}
     </div>
   }
 
@@ -252,7 +267,7 @@
     <main class="flex flex-col gap-6 lg:gap-8">
       <!-- ─── Official warnings ──────────────────────────────────────────── -->
       @if (alerts.length) {
-        <section class="flex flex-col gap-2 animate-rise" aria-label="Weather warnings">
+        <section class="flex flex-col gap-2 animate-rise" [attr.aria-label]="'Weather warnings' | tr">
           @for (a of alerts.slice(0, 4); track a.title + a.area; let i = $index) {
             <div class="rounded-2xl border-l-4 p-3 pl-4 shadow-lg backdrop-blur-xl" [class]="alertClass(a)" role="alert">
               <button
@@ -274,7 +289,7 @@
             </div>
           }
           @if (alerts.length > 4) {
-            <p class="text-xs text-white/70">{{ alerts.length - 4 }} more warnings in force here.</p>
+            <p class="text-xs text-white/70">{{ '{n} more warnings in force here.' | tr: { n: alerts.length - 4 } }}</p>
           }
         </section>
       }
@@ -290,8 +305,8 @@
                 type="button"
                 class="glass grid size-10 shrink-0 place-items-center rounded-full transition hover:scale-110 hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white"
                 [attr.aria-pressed]="isSaved()"
-                [attr.aria-label]="isSaved() ? 'Remove ' + placeName() + ' from saved cities' : 'Save ' + placeName()"
-                [title]="isSaved() ? 'Saved. Click to remove' : 'Save this city'"
+                [attr.aria-label]="(isSaved() ? 'Remove {city} from saved cities' : 'Save {city}') | tr: { city: placeName() }"
+                [title]="(isSaved() ? 'Saved. Click to remove' : 'Save this city') | tr"
                 (click)="toggleSaved()"
               >
                 <svg viewBox="0 0 24 24" class="size-5 transition" [class]="isSaved() ? 'text-amber-300' : 'text-white'" aria-hidden="true">
@@ -308,8 +323,8 @@
             <button
               type="button"
               class="glass grid size-10 shrink-0 place-items-center rounded-full transition hover:scale-110 hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60"
-              aria-label="Share a picture of the weather"
-              title="Share a picture of the weather"
+              [attr.aria-label]="'Share a picture of the weather' | tr"
+              [attr.title]="'Share a picture of the weather' | tr"
               [disabled]="sharing"
               (click)="shareWeather()"
             >
@@ -330,10 +345,10 @@
           </div>
           <p class="text-2xl font-medium text-shadow-sm">{{ label() }}</p>
           <p class="mt-1 text-white/85 text-shadow-sm">
-            H {{ t(today()?.hiC) }} · L {{ t(today()?.loC) }} · Feels like {{ t(f.current.apparent_temperature) }}
+            {{ 'H {hi} · L {lo} · Feels like {feels}' | tr: { hi: t(today()?.hiC), lo: t(today()?.loC), feels: t(f.current.apparent_temperature) } }}
           </p>
           @if (normalNote(); as nn) {
-            <p class="mt-1 text-sm text-white/70 text-shadow-sm" [title]="'Usual for this date: high ' + t(normal?.hiC) + ', low ' + t(normal?.loC) + ' (average of the last ' + normal?.years + ' years)'">{{ nn }}</p>
+            <p class="mt-1 text-sm text-white/70 text-shadow-sm" [title]="'Usual for this date: high {hi}, low {lo} (average of the last {n} years)' | tr: { hi: t(normal?.hiC), lo: t(normal?.loC), n: normal?.years ?? 0 }">{{ nn }}</p>
           }
         </div>
 
@@ -347,7 +362,7 @@
               </div>
             </div>
             @if (rainSoon; as rs) {
-              <div class="mt-4 border-t border-white/10 pt-3" aria-label="Next 2 hours">
+              <div class="mt-4 border-t border-white/10 pt-3" [attr.aria-label]="'Next 2 hours' | tr">
                 <p class="text-sm" [class]="rs.wet ? 'font-medium text-sky-100' : 'text-white/75'">{{ rs.text }}</p>
                 @if (rs.wet) {
                   <div class="mt-2 flex h-10 items-end gap-1" aria-hidden="true">
@@ -357,7 +372,7 @@
                       </div>
                     }
                   </div>
-                  <div class="mt-1 flex justify-between text-[10px] text-white/50"><span>Now</span><span>+1 h</span><span>+2 h</span></div>
+                  <div class="mt-1 flex justify-between text-[10px] text-white/50"><span>{{ 'Now' | tr }}</span><span>+1 h</span><span>+2 h</span></div>
                 }
               </div>
             }
@@ -386,10 +401,10 @@
                   <path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z" />
                 }
               </svg>
-              {{ playing && playMode === 'day' ? 'Pause' : 'Play the day' }}
+              {{ (playing && playMode === 'day' ? 'Pause' : 'Play the day') | tr }}
             </button>
           </div>
-          <div #hourStrip class="no-scrollbar overflow-x-auto px-2" tabindex="0" aria-label="Hourly forecast, scrolls sideways">
+          <div #hourStrip class="no-scrollbar overflow-x-auto px-2" tabindex="0" [attr.aria-label]="'Hourly forecast, scrolls sideways' | tr">
             <div class="relative" [style.width.px]="spark.width">
               @if (previewPos != null) {
                 <!-- The playhead: glides across the hours as the time-lapse moves. -->
@@ -406,11 +421,11 @@
                     [class]="isShownHour($index) ? 'bg-white/15' : ''"
                     [style.width.px]="hourCol"
                     [attr.aria-pressed]="isShownHour($index)"
-                    [attr.aria-label]="'Show the sky at ' + h.label + ': ' + labelFor(h.code) + ', ' + t(h.tempC)"
+                    [attr.aria-label]="'Show the sky at {time}: {weather}, {temp}' | tr: { time: h.label, weather: labelFor(h.code), temp: t(h.tempC) }"
                     (click)="pickHour($index)"
                   >
                     <span class="text-xs font-medium" [class]="$first || isShownHour($index) ? 'text-white' : 'text-white/70'">{{ h.label }}</span>
-                    <img [src]="h.icon" alt="" class="size-12" [attr.title]="h.precip + '% chance of precipitation'" />
+                    <img [src]="h.icon" alt="" class="size-12" [attr.title]="'{n}% chance of precipitation' | tr: { n: h.precip }" />
                     <span class="h-4 text-[11px] font-semibold text-sky-200">{{ h.precip >= 20 ? h.precip + '%' : '' }}</span>
                   </button>
                 }
@@ -445,7 +460,7 @@
               step="0.01"
               [value]="previewPos ?? 0"
               [style.--fill]="sliderFill() + '%'"
-              aria-label="Show the sky hour by hour"
+              [attr.aria-label]="'Show the sky hour by hour' | tr"
               [attr.aria-valuetext]="sliderText()"
               (input)="onSlider($event)"
               (keydown)="onSliderKey($event)"
@@ -456,14 +471,14 @@
             <div class="mx-4 mt-3 flex items-center gap-3 rounded-2xl bg-white/10 py-2 pl-3 pr-2 text-sm animate-fade">
               <img [src]="ph.icon" alt="" class="-my-1 size-9 shrink-0" />
               <p class="min-w-0 flex-1">
-                The sky is showing <span class="font-semibold tabular-nums">{{ previewTime() }}</span>: {{ labelFor(scene.code) }}, {{ t(scene.tempC) }}
+                {{ 'The sky is showing' | tr }} <span class="font-semibold tabular-nums">{{ previewTime() }}</span>: {{ labelFor(scene.code) }}, {{ t(scene.tempC) }}
               </p>
               <button type="button" class="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow transition hover:bg-white/90" (click)="backToNow()">
-                Back to now
+                {{ 'Back to now' | tr }}
               </button>
             </div>
           } @else {
-            <p class="mt-2 px-5 text-xs text-white/55">Drag the slider, tap an hour or press Play to watch the sky change through the day.</p>
+            <p class="mt-2 px-5 text-xs text-white/55">{{ 'Drag the slider, tap an hour or press Play to watch the sky change through the day.' | tr }}</p>
           }
         </section>
       }
@@ -473,7 +488,7 @@
         <section class="glass rounded-3xl p-5 animate-rise [animation-delay:220ms] lg:col-span-5" [class.snow-cap]="snowing()" aria-labelledby="days-title">
           <h2 id="days-title" class="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
             <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
-            {{ days.length }}-day forecast
+            {{ '{n}-day forecast' | tr: { n: days.length } }}
             <button
               type="button"
               class="ml-auto flex items-center gap-1.5 rounded-full bg-white/15 py-1.5 pl-2.5 pr-3.5 text-xs font-semibold normal-case tracking-normal text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
@@ -487,7 +502,7 @@
                   <path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z" />
                 }
               </svg>
-              {{ playing && playMode === 'week' ? 'Pause' : 'Play the week' }}
+              {{ (playing && playMode === 'week' ? 'Pause' : 'Play the week') | tr }}
             </button>
           </h2>
           <ul>
@@ -498,7 +513,7 @@
                   class="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[3.25rem_3rem_1fr] items-center gap-2 rounded-2xl px-2 py-2 text-left transition-colors hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-white sm:grid-cols-[4rem_3.25rem_1fr]"
                   [class]="selectedDay === i ? 'bg-white/12' : ''"
                   [attr.aria-pressed]="selectedDay === i"
-                  [attr.aria-label]="(i === 0 ? 'Show the next 24 hours' : 'Show ' + d.dayName + ', ' + d.date + ' hour by hour') + ': ' + d.label + ', ' + t(d.loC) + ' to ' + t(d.hiC)"
+                  [attr.aria-label]="(i === 0 ? 'Show the next 24 hours: {weather}, {lo} to {hi}' : 'Show {day}, {date} hour by hour: {weather}, {lo} to {hi}') | tr: { day: d.dayName, date: d.date, weather: d.label, lo: t(d.loC), hi: t(d.hiC) }"
                   (click)="selectDay(i)"
                 >
                 <div>
@@ -514,7 +529,7 @@
                   <div class="relative h-1.5 flex-1 rounded-full bg-white/15">
                     <div class="absolute inset-y-0 rounded-full" [style.left.%]="barLeft(d)" [style.width.%]="barWidth(d)" [style.background]="barGradient(d)"></div>
                     @if (first) {
-                      <div class="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900/40 bg-white" [style.left.%]="nowMarker()" title="Now"></div>
+                      <div class="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900/40 bg-white" [style.left.%]="nowMarker()" [attr.title]="'Now' | tr"></div>
                     }
                   </div>
                   <span class="w-9 font-medium tabular-nums">{{ t(d.hiC) }}</span>
@@ -523,19 +538,19 @@
               </li>
             }
           </ul>
-          <p class="mt-2 text-xs text-white/55">Tap a day to see it hour by hour.</p>
+          <p class="mt-2 text-xs text-white/55">{{ 'Tap a day to see it hour by hour.' | tr }}</p>
         </section>
 
         <!-- ─── Details ────────────────────────────────────────────────────── -->
-        <section class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:col-span-7" aria-label="Current conditions">
+        <section class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:col-span-7" [attr.aria-label]="'Current conditions' | tr">
           <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:260ms]">
-            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/thermometer.svg" alt="" class="-m-1.5 size-7" />Feels like</h3>
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/thermometer.svg" alt="" class="-m-1.5 size-7" />{{ 'Feels like' | tr }}</h3>
             <p class="mt-2 text-3xl font-light">{{ t(f.current.apparent_temperature) }}</p>
             <p class="mt-auto pt-2 text-xs text-white/70">{{ feelsNote() }}</p>
           </div>
 
           <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:300ms]">
-            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/humidity.svg" alt="" class="-m-1.5 size-7" />Humidity</h3>
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/humidity.svg" alt="" class="-m-1.5 size-7" />{{ 'Humidity' | tr }}</h3>
             <p class="mt-2 text-3xl font-light">{{ f.current.relative_humidity_2m }}%</p>
             <div class="mt-3 h-1.5 rounded-full bg-white/15">
               <div class="h-full rounded-full bg-linear-to-r from-sky-300 to-blue-400" [style.width.%]="f.current.relative_humidity_2m"></div>
@@ -544,7 +559,7 @@
           </div>
 
           <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:340ms]">
-            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/wind.svg" alt="" class="-m-1.5 size-7" />Wind</h3>
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/wind.svg" alt="" class="-m-1.5 size-7" />{{ 'Wind' | tr }}</h3>
             <div class="mt-2 flex items-center gap-3">
               <div class="relative grid size-14 shrink-0 place-items-center rounded-full border border-white/25">
                 <span class="absolute top-0.5 text-[9px] font-semibold text-white/60">N</span>
@@ -555,39 +570,39 @@
               </div>
               <div>
                 <p class="text-xl font-light leading-tight">{{ speed(f.current.wind_speed_10m) }}</p>
-                <p class="text-xs text-white/70">from the {{ windFrom() }}</p>
+                <p class="text-xs text-white/70">{{ 'from the {dir}' | tr: { dir: windFrom() } }}</p>
               </div>
             </div>
-            <p class="mt-auto pt-2 text-xs text-white/70">Gusts up to {{ speed(f.current.wind_gusts_10m) }}</p>
+            <p class="mt-auto pt-2 text-xs text-white/70">{{ 'Gusts up to {speed}' | tr: { speed: speed(f.current.wind_gusts_10m) } }}</p>
           </div>
 
           <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:380ms]">
-            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/uv-index.svg" alt="" class="-m-1.5 size-7" />UV index</h3>
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/uv-index.svg" alt="" class="-m-1.5 size-7" />{{ 'UV index' | tr }}</h3>
             <p class="mt-2 text-3xl font-light">{{ uvNow() | number: '1.0-0' }} <span class="text-base font-normal">{{ uvLabel() }}</span></p>
             <div class="relative mt-3 h-1.5 rounded-full bg-linear-to-r from-green-400 via-yellow-300 via-45% to-fuchsia-500">
               <div class="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900/40 bg-white" [style.left.%]="(uvNow() > 11 ? 11 : uvNow()) / 11 * 100"></div>
             </div>
-            <p class="mt-auto pt-2 text-xs text-white/70">Peak {{ uvMax() | number: '1.0-0' }} today. {{ uvAdvice() }}</p>
+            <p class="mt-auto pt-2 text-xs text-white/70">{{ 'Peak {n} today.' | tr: { n: (uvMax() | number: '1.0-0') ?? '0' } }} {{ uvAdvice() }}</p>
           </div>
 
           <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:420ms]">
-            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/mist.svg" alt="" class="-m-1.5 size-7" />Visibility</h3>
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/mist.svg" alt="" class="-m-1.5 size-7" />{{ 'Visibility' | tr }}</h3>
             <p class="mt-2 text-3xl font-light">{{ visibility() }}</p>
             <p class="mt-auto pt-2 text-xs text-white/70">{{ visibilityNote() }}</p>
           </div>
 
           <div class="glass flex flex-col rounded-3xl p-4 animate-rise [animation-delay:460ms]">
-            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/barometer.svg" alt="" class="-m-1.5 size-7" />Pressure</h3>
+            <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/barometer.svg" alt="" class="-m-1.5 size-7" />{{ 'Pressure' | tr }}</h3>
             <p class="mt-2 text-3xl font-light">{{ f.current.surface_pressure | number: '1.0-0' }} <span class="text-base font-normal">hPa</span></p>
             <p class="mt-auto pt-2 text-xs text-white/70">{{ pressureNote() }}</p>
           </div>
 
           <div class="glass col-span-2 flex items-center gap-4 rounded-3xl p-4 animate-rise [animation-delay:500ms] sm:col-span-3 sm:gap-8 sm:px-6">
             <div class="min-w-0 flex-1">
-              <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/sunrise.svg" alt="" class="-m-1.5 size-7" />Sunrise & sunset</h3>
+              <h3 class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/sunrise.svg" alt="" class="-m-1.5 size-7" />{{ 'Sunrise & sunset' | tr }}</h3>
               <div class="mt-2 flex gap-5 whitespace-nowrap sm:gap-6">
-                <div><p class="text-xs text-white/60">Sunrise</p><p class="text-lg font-light sm:text-xl">{{ sunrise() }}</p></div>
-                <div><p class="text-xs text-white/60">Sunset</p><p class="text-lg font-light sm:text-xl">{{ sunset() }}</p></div>
+                <div><p class="text-xs text-white/60">{{ 'Sunrise' | tr }}</p><p class="text-lg font-light sm:text-xl">{{ sunrise() }}</p></div>
+                <div><p class="text-xs text-white/60">{{ 'Sunset' | tr }}</p><p class="text-lg font-light sm:text-xl">{{ sunset() }}</p></div>
               </div>
               @if (sun) {
                 <p class="mt-1 text-xs text-white/70">{{ sun.daylight }}</p>
@@ -595,10 +610,10 @@
               @if (light.length) {
                 <dl class="mt-2 grid gap-0.5 text-xs">
                   @if (lightOf('golden').length) {
-                    <div class="flex gap-1.5"><dt class="font-semibold text-amber-200">Golden hour</dt><dd class="text-white/80">{{ lightOf('golden')[0].range }}@for (w of lightOf('golden').slice(1); track $index) {, {{ w.range }}}</dd></div>
+                    <div class="flex gap-1.5"><dt class="font-semibold text-amber-200">{{ 'Golden hour' | tr }}</dt><dd class="text-white/80">{{ lightOf('golden')[0].range }}@for (w of lightOf('golden').slice(1); track $index) {, {{ w.range }}}</dd></div>
                   }
                   @if (lightOf('blue').length) {
-                    <div class="flex gap-1.5"><dt class="font-semibold text-indigo-200">Blue hour</dt><dd class="text-white/80">{{ lightOf('blue')[0].range }}@for (w of lightOf('blue').slice(1); track $index) {, {{ w.range }}}</dd></div>
+                    <div class="flex gap-1.5"><dt class="font-semibold text-indigo-200">{{ 'Blue hour' | tr }}</dt><dd class="text-white/80">{{ lightOf('blue')[0].range }}@for (w of lightOf('blue').slice(1); track $index) {, {{ w.range }}}</dd></div>
                   }
                 </dl>
               }
@@ -625,15 +640,15 @@
           @if (moon; as m) {
             <div class="glass col-span-2 flex items-center gap-4 rounded-3xl p-4 animate-rise [animation-delay:540ms] sm:col-span-3 sm:gap-8 sm:px-6" aria-labelledby="moon-title">
               <div class="min-w-0 flex-1">
-                <h3 id="moon-title" class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/moonrise.svg" alt="" class="-m-1.5 size-7" />Moon</h3>
-                <p class="mt-2 text-xl font-light sm:text-2xl">{{ m.name }} <span class="text-base text-white/70">· {{ m.lit }}% lit</span></p>
+                <h3 id="moon-title" class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60"><img src="icons/moonrise.svg" alt="" class="-m-1.5 size-7" />{{ 'Moon' | tr }}</h3>
+                <p class="mt-2 text-xl font-light sm:text-2xl">{{ m.name }} <span class="text-base text-white/70">· {{ '{n}% lit' | tr: { n: m.lit } }}</span></p>
                 <div class="mt-2 flex gap-5 whitespace-nowrap sm:gap-6">
-                  <div><p class="text-xs text-white/60">Moonrise</p><p class="text-lg font-light">{{ m.rise ?? '–' }}</p></div>
-                  <div><p class="text-xs text-white/60">Moonset</p><p class="text-lg font-light">{{ m.set ?? '–' }}</p></div>
+                  <div><p class="text-xs text-white/60">{{ 'Moonrise' | tr }}</p><p class="text-lg font-light">{{ m.rise ?? '–' }}</p></div>
+                  <div><p class="text-xs text-white/60">{{ 'Moonset' | tr }}</p><p class="text-lg font-light">{{ m.set ?? '–' }}</p></div>
                 </div>
                 <p class="mt-1 text-xs text-white/70">{{ m.fullNote }}</p>
               </div>
-              <img [src]="moonImage()" [alt]="m.name + ', ' + m.lit + '% lit'" class="size-24 shrink-0 sm:size-32" />
+              <img [src]="moonImage()" [alt]="'{name}, {n}% lit' | tr: { name: m.name, n: m.lit }" class="size-24 shrink-0 sm:size-32" />
             </div>
           }
         </section>
@@ -644,11 +659,11 @@
         <section class="glass grid gap-x-10 gap-y-5 rounded-3xl p-5 animate-rise [animation-delay:520ms] sm:px-6 md:grid-cols-2" [class.snow-cap]="snowing()" aria-labelledby="plan-title">
           <div>
             <h2 id="plan-title" class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60">
-              <img src="icons/umbrella.svg" alt="" class="-m-1.5 size-7" />What to wear
+              <img src="icons/umbrella.svg" alt="" class="-m-1.5 size-7" />{{ 'What to wear' | tr }}
             </h2>
             <p class="mt-2 text-xl font-light">{{ wear.main }}</p>
             @if (wear.extras.length) {
-              <ul class="mt-3 flex flex-wrap gap-1.5" aria-label="Also take">
+              <ul class="mt-3 flex flex-wrap gap-1.5" [attr.aria-label]="'Also take' | tr">
                 @for (x of wear.extras; track x) {
                   <li class="rounded-full bg-white/12 px-3 py-1 text-sm">{{ x }}</li>
                 }
@@ -656,15 +671,15 @@
             }
           </div>
           <div>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-white/60">Good day for…</h3>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-white/60">{{ 'Good day for…' | tr }}</h3>
             <ul class="mt-2 grid gap-2 sm:grid-cols-2">
               @for (a of activities(); track a.name) {
                 <li class="flex items-center gap-2.5 rounded-2xl bg-white/8 px-3 py-2">
                   <div class="min-w-0 flex-1">
-                    <p class="text-sm font-medium">{{ a.name }}</p>
+                    <p class="text-sm font-medium">{{ a.name | tr }}</p>
                     <p class="truncate text-xs text-white/65" [title]="a.why">{{ a.why }}</p>
                   </div>
-                  <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="ratingClass(a.rating)">{{ a.rating }}</span>
+                  <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="ratingClass(a.rating)">{{ a.rating | tr }}</span>
                 </li>
               }
             </ul>
@@ -678,12 +693,12 @@
           <div class="grid gap-x-10 gap-y-4 md:grid-cols-2">
           <div>
           <h2 id="air-title" class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60">
-            <img src="icons/wind.svg" alt="" class="-m-1.5 size-7" />Air quality
+            <img src="icons/wind.svg" alt="" class="-m-1.5 size-7" />{{ 'Air quality' | tr }}
           </h2>
           <div class="mt-2 flex flex-wrap items-baseline gap-x-3">
             <span class="text-4xl font-light tabular-nums">{{ a.aqi }}</span>
-            <span class="text-lg font-medium" [style.color]="a.level.color">{{ a.level.label }}</span>
-            <span class="ml-auto text-[11px] text-white/50" title="United States Air Quality Index, 0–500">US AQI</span>
+            <span class="text-lg font-medium" [style.color]="a.level.color">{{ a.level.label | tr }}</span>
+            <span class="ml-auto text-[11px] text-white/50" [attr.title]="'United States Air Quality Index, 0–500' | tr">US AQI</span>
           </div>
           <div class="aqi-bar relative mt-3 h-1.5 rounded-full">
             <div class="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900/40 bg-white" [style.left.%]="a.marker"></div>
@@ -697,7 +712,7 @@
           <dl class="grid grid-cols-4 gap-2 text-center">
             @for (item of a.pollutants; track item.name) {
               <div class="rounded-2xl bg-white/8 px-1 py-2">
-                <dt class="text-[11px] text-white/60">{{ item.name }}</dt>
+                <dt class="text-[11px] text-white/60">{{ item.name | tr }}</dt>
                 <dd class="text-sm font-semibold tabular-nums">{{ item.value }}</dd>
               </div>
             }
@@ -705,15 +720,15 @@
           <p class="mt-1 text-right text-[10px] text-white/45">µg/m³</p>
           @if (a.pollen) {
             <div class="mt-3 border-t border-white/10 pt-3">
-              <h3 class="text-[11px] font-semibold uppercase tracking-wider text-white/60">Pollen</h3>
+              <h3 class="text-[11px] font-semibold uppercase tracking-wider text-white/60">{{ 'Pollen' | tr }}</h3>
               @if (a.pollen.length) {
                 <ul class="mt-2 flex flex-wrap gap-1.5">
                   @for (pl of a.pollen; track pl.name) {
-                    <li class="rounded-full bg-white/10 px-2.5 py-1 text-xs"><span class="font-medium">{{ pl.name }}</span> · {{ pl.level }}</li>
+                    <li class="rounded-full bg-white/10 px-2.5 py-1 text-xs"><span class="font-medium">{{ pl.name | tr }}</span> · {{ pl.level | tr }}</li>
                   }
                 </ul>
               } @else {
-                <p class="mt-1 text-sm text-white/75">No pollen in the air right now.</p>
+                <p class="mt-1 text-sm text-white/75">{{ 'No pollen in the air right now.' | tr }}</p>
               }
             </div>
           }
@@ -732,8 +747,8 @@
             [offset]="f.utc_offset_seconds ?? 0"
           />
         } @placeholder {
-          <section class="glass min-h-[26rem] rounded-3xl p-5 sm:px-6" aria-label="Rain radar">
-            <p class="text-xs font-semibold uppercase tracking-wider text-white/60">Rain radar</p>
+          <section class="glass min-h-[26rem] rounded-3xl p-5 sm:px-6" [attr.aria-label]="'Rain radar' | tr">
+            <p class="text-xs font-semibold uppercase tracking-wider text-white/60">{{ 'Rain radar' | tr }}</p>
           </section>
         }
       }
@@ -765,10 +780,10 @@
       <main class="flex flex-1 flex-col items-center justify-center py-10 text-center">
         <img src="icons/partly-cloudy-day-rain.svg" alt="" class="size-40 animate-rise" />
         <h1 class="mt-2 text-4xl font-semibold tracking-tight text-shadow-md animate-rise [animation-delay:80ms] sm:text-5xl">
-          The weather, brought to life
+          {{ 'The weather, brought to life' | tr }}
         </h1>
         <p class="mt-3 max-w-md text-lg text-white/85 text-shadow-sm animate-rise [animation-delay:140ms]">
-          Search for any city and watch the sky change to match: rain, snow, storms, fog, sunrise and starry nights.
+          {{ 'Search for any city and watch the sky change to match: rain, snow, storms, fog, sunrise and starry nights.' | tr }}
         </p>
         <div class="mt-6 flex flex-wrap justify-center gap-2 animate-rise [animation-delay:200ms]">
           @for (p of popular; track p.name) {
@@ -783,15 +798,15 @@
           (click)="useMyLocation()"
         >
           <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="6.5" /></svg>
-          Use my location
+          {{ 'Use my location' | tr }}
         </button>
       </main>
     }
   }
 
   <footer class="mt-auto pt-4 text-center text-xs text-white/60 text-shadow-sm">
-    Weather data by <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
-    · Animated icons by <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://github.com/basmilius/weather-icons" target="_blank" rel="noopener">Meteocons</a>
+    {{ 'Weather data by' | tr }} <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
+    · {{ 'Animated icons by' | tr }} <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://github.com/basmilius/weather-icons" target="_blank" rel="noopener">Meteocons</a>
   </footer>
 </div>
 
@@ -802,7 +817,7 @@
     [class.cursor-none]="!ambientControls"
     role="dialog"
     aria-modal="true"
-    aria-label="Full-screen sky"
+    [attr.aria-label]="'Full-screen sky' | tr"
     (mousemove)="wakeAmbient()"
     (touchstart)="wakeAmbient()"
     (click)="wakeAmbient()"
@@ -821,7 +836,7 @@
         <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4" />
         </svg>
-        Exit
+        {{ 'Exit' | tr }}
       </button>
     </div>
 
@@ -839,7 +854,7 @@
         </div>
       </div>
       <p class="text-white/85 sm:text-lg">
-        H {{ t(today()?.hiC) }} · L {{ t(today()?.loC) }}
+        {{ 'H {hi} · L {lo}' | tr: { hi: t(today()?.hiC), lo: t(today()?.loC) } }}
         @if (insight) {
           <br /><span class="text-white/75">{{ insight.text }}</span>
         }

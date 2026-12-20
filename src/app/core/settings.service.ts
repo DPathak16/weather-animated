@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 import { ALL_SOUNDS, SoundParts } from '../scene/ambient-sound.service';
+import { Lang, browserLang, isLang } from './i18n';
 import { Units } from './units';
 import { Suggestion } from './weather.models';
 
@@ -8,6 +9,7 @@ const UNITS_KEY = 'wa.units';
 const RECENTS_KEY = 'wa.recents';
 const FAVORITES_KEY = 'wa.favorites';
 const SOUND_KEY = 'wa.sound';
+const LANG_KEY = 'wa.lang';
 
 export interface SoundSettings {
   /** 0 to 1. */
@@ -44,6 +46,8 @@ export class SettingsService {
   readonly recents = signal<Suggestion[]>(this.validPlaces(read<unknown>(RECENTS_KEY, []), MAX_RECENTS));
   readonly favorites = signal<Suggestion[]>(this.validPlaces(read<unknown>(FAVORITES_KEY, []), MAX_FAVORITES));
   readonly sound = signal<SoundSettings>(this.validSound(read<unknown>(SOUND_KEY, null)));
+  /** The language chosen, or the browser's own when it's one we have. */
+  readonly lang = signal<Lang>(((v) => (isLang(v) ? v : browserLang()))(read<unknown>(LANG_KEY, null)));
 
   setSound(sound: SoundSettings): void {
     this.sound.set(sound);
@@ -58,6 +62,11 @@ export class SettingsService {
       if (typeof v.parts?.[k] === 'boolean') parts[k] = v.parts[k];
     }
     return { volume, parts };
+  }
+
+  setLang(lang: Lang): void {
+    this.lang.set(lang);
+    write(LANG_KEY, lang);
   }
 
   setUnits(units: Units): void {

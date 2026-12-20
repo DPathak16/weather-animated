@@ -1,3 +1,4 @@
+import { t as tr } from './i18n';
 import { localIso } from './almanac';
 import { clockTime } from './weather-theme-util';
 
@@ -31,6 +32,11 @@ export function radarTiles(host: string, frame: RadarFrame): string {
 export function radarLabel(frame: RadarFrame, offsetSec: number, now: number): string {
   const t = frame.time * 1000;
   const mins = Math.round((now - t) / 60_000);
-  const ago = mins <= 5 ? 'now' : mins < 60 ? `${mins} min ago` : `${Math.floor(mins / 60)} h ${mins % 60} min ago`;
+  const ago =
+    mins <= 5
+      ? tr('now')
+      : mins < 60
+        ? tr('{m} min ago', { m: mins })
+        : tr('{h} h {m} min ago', { h: Math.floor(mins / 60), m: mins % 60 });
   return `${clockTime(localIso(t, offsetSec))} · ${ago}`;
 }

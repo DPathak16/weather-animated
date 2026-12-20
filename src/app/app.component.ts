@@ -10,6 +10,7 @@ import { Nowcast, nowcast } from './core/nowcast';
 import { Activity, WearAdvice, goodDayFor, whatToWear } from './core/advice';
 import { Normal, normalFor, versusNormal } from './core/normals';
 import { WeatherAlert } from './core/alerts';
+import { LANGS, Lang, TrPipe, dateLocale, formatClock, formatHour, loadLang, setLang, t as tr } from './core/i18n';
 import { localIso } from './core/almanac';
 import { KpEntry, auroraStrength, kpAt } from './core/aurora';
 import { POPULAR_PLACES_LIST } from './core/places';
@@ -30,7 +31,7 @@ import {
   uvLevel,
 } from './core/units';
 import { WeatherService } from './core/weather.service';
-import { BriefWeather, DayForecast, ForecastResponse, HourForecast, Suggestion } from './core/weather.models';
+import { AirQualityResponse, BriefWeather, DayForecast, ForecastResponse, HourForecast, Suggestion } from './core/weather.models';
 import { forecastInstant, moonAt, moonIcon } from './core/moon';
 import {
   buildDayHours,
@@ -39,7 +40,7 @@ import {
   clockTime,
   currentHourIndex,
   dayStartIndex,
-  longDate,
+  weekdayShort,
   longDayName,
   weatherIcon,
   weatherLabel,
@@ -68,7 +69,7 @@ const placeKey = (p: Suggestion) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, WeatherSceneComponent, CompareComponent, RadarComponent],
+  imports: [DecimalPipe, FormsModule, WeatherSceneComponent, CompareComponent, RadarComponent, TrPipe],
   templateUrl: './app.component.html',
 })
 export class AppComponent implements OnDestroy {
@@ -150,6 +151,9 @@ export class AppComponent implements OnDestroy {
 
   /** The air quality panel; null when there's no air quality data for the place. */
   airView: AirView | null = null;
+  /** The air quality as it came, to redo the panel's text in another language. */
+  private airData: AirQualityResponse | null = null;
+  readonly langs = LANGS;
   /** Current weather for each saved city, by place key. */
   favWeather = new Map<string, BriefWeather>();
 
@@ -161,7 +165,7 @@ export class AppComponent implements OnDestroy {
   loading = false;
   error = '';
   /** Read out by screen readers when it changes. */
-  status = 'Search for a city or use your location.';
+  status = '';
   /** Ticks every 10 s so the local clock stays current. */
   now = Date.now();
   /** Whether the device is offline; the page then shows the last forecast it saved. */
@@ -210,6 +214,9 @@ export class AppComponent implements OnDestroy {
     this.sound.setVolume(s.volume);
     this.sound.setParts(s.parts);
 
+    this.status = tr('Search for a city or use your location.');
+    if (this.settings.lang() !== 'en') void this.setLanguage(this.settings.lang(), false);
+
     this.updateTitle();
     // Pick up where the last visit left off.
     const last = this.settings.recents()[0];
@@ -237,7 +244,7 @@ export class AppComponent implements OnDestroy {
 
   listHeading(): string {
     if (this.cityQuery.trim().length >= 2) return '';
-    return this.showingRecents() ? 'Recent' : 'Popular';
+    return this.showingRecents() ? tr('Recent') : tr('Popular');
   }
 
   dropdownOpen(): boolean {
@@ -284,12 +291,12 @@ export class AppComponent implements OnDestroy {
 
   useMyLocation() {
     if (!navigator.geolocation) {
-      this.error = 'Your browser can’t share your location. Search for a city instead.';
+      this.error = tr('Your browser can’t share your location. Search for a city instead.');
       return;
     }
     this.loading = true;
     this.error = '';
-    this.status = 'Finding your location…';
+    this.status = tr('Finding your location…');
     navigator.geolocation.getCurrentPosition(
       (pos) =>
         this.loadWeather({ name: 'My location', subtitle: '', lat: pos.coords.latitude, lon: pos.coords.longitude }),
@@ -297,8 +304,8 @@ export class AppComponent implements OnDestroy {
         this.loading = false;
         this.error =
           err.code === err.PERMISSION_DENIED
-            ? 'Location access was blocked. Search for a city instead.'
-            : 'Couldn’t find your location. Search for a city instead.';
+            ? tr('Location access was blocked. Search for a city instead.')
+            : tr('Couldn’t find your location. Search for a city instead.');
         this.status = this.error;
       },
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 10 * 60_000 },
@@ -316,10 +323,43 @@ export class AppComponent implements OnDestroy {
     this.updateTitle();
   }
 
+  get lang(): Lang {
+    return this.settings.lang();
+  }
+
+  /** Switches the language: every label, sentence, date and time on the page, and city names in search. */
+  async setLanguage(lang: Lang, announce = true) {
+    this.settings.setLang(lang);
+    try {
+      await loadLang(lang);
+    } catch {
+      // Offline before this language was ever loaded: stay in the one shown.
+      this.status = 'Couldn’t load that language. Check your connection.';
+      return;
+    }
+    if (this.settings.lang() !== lang) return;
+    setLang(lang);
+    // Redo the text worked out when the forecast arrived.
+    if (this.forecast) this.apply(this.forecast, true);
+    if (this.airData) this.airView = buildAirView(this.airData);
+    this.suggestions = [];
+    if (this.cityQuery.trim().length >= 2) this.query$.next(`${this.cityQuery} `);
+    this.updateTitle();
+    this.status = announce ? tr('Language: {name}', { name: LANGS.find((l) => l.code === lang)!.name }) : tr('Search for a city or use your location.');
+  }
+
+  langName(): string {
+    return LANGS.find((l) => l.code === this.lang)?.name ?? '';
+  }
+
+  onLanguage(e: Event) {
+    void this.setLanguage((e.target as HTMLSelectElement).value as Lang);
+  }
+
   /** The browser tab shows the temperature and place, such as "2° Toronto · What Is My Weather". */
   private updateTitle() {
     const f = this.forecast;
-    this.title.setTitle(f && this.selectedPlace ? `${this.t(f.current.temperature_2m)} ${this.selectedPlace.name} · ${APP_NAME}` : APP_NAME);
+    this.title.setTitle(f && this.selectedPlace ? `${this.t(f.current.temperature_2m)} ${this.placeName()} · ${APP_NAME}` : APP_NAME);
   }
 
   /** Sound has to start from a click: browsers block audio until the person interacts. */
@@ -333,7 +373,7 @@ export class AppComponent implements OnDestroy {
       await this.sound.enable();
       this.soundOn = true;
     } catch {
-      this.error = 'Sound isn’t available in this browser.';
+      this.error = tr('Sound isn’t available in this browser.');
     }
   }
 
@@ -364,7 +404,7 @@ export class AppComponent implements OnDestroy {
     this.request$.next();
     this.loading = !quiet;
     this.error = '';
-    if (!quiet) this.status = `Loading the weather for ${place.name}…`;
+    if (!quiet) this.status = tr('Loading the weather for {city}…', { city: this.nameOf(place) });
 
     // Official warnings: refreshed with the forecast.
     if (!quiet) {
@@ -397,6 +437,7 @@ export class AppComponent implements OnDestroy {
       .pipe(catchError(() => of(null)), takeUntil(this.request$), takeUntil(this.destroy$))
       .subscribe((aq) => {
         const view = aq ? buildAirView(aq) : null;
+        this.airData = aq;
         if (forecastShown) this.airView = view;
         else pendingAir = view;
       });
@@ -413,15 +454,19 @@ export class AppComponent implements OnDestroy {
           if (pendingAir !== undefined) this.airView = pendingAir;
           else if (!quiet) this.airView = null;
           this.apply(data, quiet);
-          this.status = `Showing the weather for ${place.name}: ${this.label()}, ${this.t(data.current.temperature_2m, true)}.`;
+          this.status = tr('Showing the weather for {city}: {weather}, {temp}.', {
+            city: this.nameOf(place),
+            weather: this.label(),
+            temp: this.t(data.current.temperature_2m, true),
+          });
           this.loading = false;
         },
         error: () => {
           this.loading = false;
           if (!quiet) {
             this.error = this.offline
-              ? 'You’re offline, and this place isn’t saved on this device yet.'
-              : 'Couldn’t load the weather. Check your connection and try again.';
+              ? tr('You’re offline, and this place isn’t saved on this device yet.')
+              : tr('Couldn’t load the weather. Check your connection and try again.');
             this.status = this.error;
           }
         },
@@ -521,7 +566,7 @@ export class AppComponent implements OnDestroy {
     this.selectedDay = day;
     this.buildStrip();
     this.previewAt(day === 0 ? 0 : 12);
-    this.status = day === 0 ? 'Showing the next 24 hours.' : `Showing ${this.stripTitle()}, hour by hour.`;
+    this.status = day === 0 ? tr('Showing the next 24 hours.') : tr('Showing {day}, hour by hour.', { day: this.stripTitle() });
     const section = this.hourlySection?.nativeElement;
     if (section && typeof section.scrollIntoView === 'function') section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -529,7 +574,7 @@ export class AppComponent implements OnDestroy {
   /** The hourly section's heading: "Next 24 hours", or a day such as "Monday, Dec 22". */
   stripTitle(): string {
     const date = this.forecast?.daily.time[this.selectedDay];
-    return this.selectedDay === 0 || !date ? 'Next 24 hours' : longDayName(date);
+    return this.selectedDay === 0 || !date ? tr('Next 24 hours') : longDayName(date);
   }
 
   // ─── Sky time-lapse ────────────────────────────────────────────────────────
@@ -667,7 +712,7 @@ export class AppComponent implements OnDestroy {
    * on later days with the day first, such as "Mon 7:40 PM".
    */
   previewTime(): string {
-    if (this.previewPos == null || !this.forecast) return 'Now';
+    if (this.previewPos == null || !this.forecast) return tr('Now');
     const f = this.forecast;
     const time =
       this.selectedDay === 0
@@ -683,9 +728,7 @@ export class AppComponent implements OnDestroy {
     minutes %= 24 * 60;
     const hour = Math.floor(minutes / 60);
     const min = minutes % 60;
-    const h12 = hour % 12 || 12;
-    const ampm = hour < 12 ? 'AM' : 'PM';
-    return min ? `${h12}:${String(min).padStart(2, '0')} ${ampm}` : `${h12} ${ampm}`;
+    return min ? formatClock(hour, min) : formatHour(hour);
   }
 
   /** Which column is highlighted: the one nearest the time-lapse, or "Now". */
@@ -737,24 +780,28 @@ export class AppComponent implements OnDestroy {
     try {
       const sky = document.querySelector<HTMLCanvasElement>('app-weather-scene canvas');
       const blob = await drawShareCard(sky, {
-        place: place.name,
+        place: this.nameOf(place),
         subtitle: place.subtitle,
         when: `${this.localDate()} · ${this.localTime()}`,
         temp: this.t(f.current.temperature_2m),
         label: this.label(),
-        details: `H ${this.t(this.today()?.hiC)} · L ${this.t(this.today()?.loC)} · Feels like ${this.t(f.current.apparent_temperature)}`,
+        details: tr('H {hi} · L {lo} · Feels like {feels}', {
+          hi: this.t(this.today()?.hiC),
+          lo: this.t(this.today()?.loC),
+          feels: this.t(f.current.apparent_temperature),
+        }),
         icon: this.heroIcon(),
         days: this.days.slice(1, 6).map((d) => ({ name: d.dayName, icon: d.icon, hi: this.t(d.hiC), lo: this.t(d.loC) })),
         footer: `${APP_NAME} · ${location.host}`,
       });
       const name = `weather-${place.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
       const file = new File([blob], name, { type: 'image/png' });
-      const text = `${place.name}: ${this.t(f.current.temperature_2m, true)}, ${this.label()}`;
+      const text = `${this.nameOf(place)}: ${this.t(f.current.temperature_2m, true)}, ${this.label()}`;
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       if (nav.canShare?.({ files: [file] }) && typeof nav.share === 'function') {
         try {
           await nav.share({ files: [file], title: APP_NAME, text });
-          this.flashShare('Shared');
+          this.flashShare(tr('Shared'));
         } catch (e) {
           if ((e as DOMException)?.name !== 'AbortError') this.saveFile(blob, name);
         }
@@ -762,7 +809,7 @@ export class AppComponent implements OnDestroy {
         this.saveFile(blob, name);
       }
     } catch {
-      this.flashShare('Couldn’t make the picture');
+      this.flashShare(tr('Couldn’t make the picture'));
     } finally {
       this.sharing = false;
     }
@@ -777,7 +824,7 @@ export class AppComponent implements OnDestroy {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    this.flashShare('Picture saved');
+    this.flashShare(tr('Picture saved'));
   }
 
   private flashShare(note: string) {
@@ -889,14 +936,16 @@ export class AppComponent implements OnDestroy {
   toggleSaved() {
     if (!this.selectedPlace || !this.canSave()) return;
     const saved = this.settings.toggleFavorite(this.selectedPlace);
-    this.status = saved ? `Saved ${this.selectedPlace.name}.` : `Removed ${this.selectedPlace.name} from saved cities.`;
+    this.status = saved
+      ? tr('Saved {city}.', { city: this.selectedPlace.name })
+      : tr('Removed {city} from saved cities.', { city: this.selectedPlace.name });
     if (saved && this.forecast) this.favWeather.set(placeKey(this.selectedPlace), this.briefFrom(this.forecast));
   }
 
   removeSaved(place: Suggestion, e: Event) {
     e.stopPropagation();
     this.settings.toggleFavorite(place);
-    this.status = `Removed ${place.name} from saved cities.`;
+    this.status = tr('Removed {city} from saved cities.', { city: place.name });
   }
 
   isSelected(place: Suggestion): boolean {
@@ -956,7 +1005,12 @@ export class AppComponent implements OnDestroy {
   }
 
   placeName(): string {
-    return this.selectedPlace?.name ?? '';
+    return this.selectedPlace ? this.nameOf(this.selectedPlace) : '';
+  }
+
+  /** A place's name; "My location" in the language shown. */
+  nameOf(place: Suggestion): string {
+    return place.name === 'My location' ? tr('My location') : place.name;
   }
 
   snowing(): boolean {
@@ -968,7 +1022,7 @@ export class AppComponent implements OnDestroy {
     return this.inZone({ weekday: 'long', month: 'long', day: 'numeric' });
   }
 
-  /** "3:42 PM" in the city's own time zone. */
+  /** "3:42 PM" (or "15:42") in the city's own time zone. */
   localTime(): string {
     return this.inZone({ hour: 'numeric', minute: '2-digit' });
   }
@@ -976,9 +1030,9 @@ export class AppComponent implements OnDestroy {
   private inZone(options: Intl.DateTimeFormatOptions): string {
     const zone = this.forecast?.timezone;
     try {
-      return new Date(this.now).toLocaleString('en-US', { ...options, timeZone: zone });
+      return new Date(this.now).toLocaleString(dateLocale(), { ...options, timeZone: zone });
     } catch {
-      return new Date(this.now).toLocaleString('en-US', options);
+      return new Date(this.now).toLocaleString(dateLocale(), options);
     }
   }
 
@@ -987,8 +1041,8 @@ export class AppComponent implements OnDestroy {
     const [today, tomorrow] = this.days;
     if (today?.hiC == null || tomorrow?.hiC == null) return '';
     const diff = Math.round(toUnitTemp(tomorrow.hiC, this.units) - toUnitTemp(today.hiC, this.units));
-    if (Math.abs(diff) < 2) return 'Tomorrow will be about the same.';
-    return `Tomorrow will be ${Math.abs(diff)}° ${diff > 0 ? 'warmer' : 'colder'}.`;
+    if (Math.abs(diff) < 2) return tr('Tomorrow will be about the same.');
+    return tr(diff > 0 ? 'Tomorrow will be {n}° warmer.' : 'Tomorrow will be {n}° colder.', { n: Math.abs(diff) });
   }
 
   // 7-day temperature bars.
@@ -1030,7 +1084,7 @@ export class AppComponent implements OnDestroy {
     return this.forecast?.daily.uv_index_max?.[0] ?? 0;
   }
   uvLabel(): string {
-    return uvLevel(this.uvNow()).label;
+    return tr(uvLevel(this.uvNow()).label);
   }
   uvAdvice(): string {
     return uvLevel(Math.max(this.uvNow(), this.uvMax())).advice;
@@ -1044,19 +1098,19 @@ export class AppComponent implements OnDestroy {
     const f = this.forecast;
     const m = f ? f.hourly.visibility[currentHourIndex(f)] : null;
     if (m == null) return '';
-    if (m < 1000) return 'Fog or heavy precipitation.';
-    if (m < 5000) return 'Hazy; take care on the roads.';
-    if (m < 10000) return 'Fairly clear.';
-    return 'Perfectly clear view.';
+    if (m < 1000) return tr('Fog or heavy precipitation.');
+    if (m < 5000) return tr('Hazy; take care on the roads.');
+    if (m < 10000) return tr('Fairly clear.');
+    return tr('Perfectly clear view.');
   }
   pressureNote(): string {
     const p = this.forecast?.current.surface_pressure;
     if (p == null) return '';
     // Surface pressure drops with altitude; the note only makes sense near sea level.
-    if (p < 950) return 'Surface pressure (high ground).';
-    if (p < 1000) return 'Low: unsettled weather.';
-    if (p > 1025) return 'High: settled weather.';
-    return 'Around average.';
+    if (p < 950) return tr('Surface pressure (high ground).');
+    if (p < 1000) return tr('Low: unsettled weather.');
+    if (p > 1025) return tr('High: settled weather.');
+    return tr('Around average.');
   }
   sunrise(): string {
     return clockTime(this.forecast?.daily.sunrise?.[0]);
@@ -1070,8 +1124,8 @@ export class AppComponent implements OnDestroy {
     if (a.until == null || f?.utc_offset_seconds == null) return '';
     const local = localIso(a.until, f.utc_offset_seconds);
     const sameDay = local.slice(0, 10) === f.current.time.slice(0, 10);
-    const day = sameDay ? '' : `${longDate(local).split(',')[0]} `;
-    return `until ${day}${clockTime(local)}`;
+    const day = sameDay ? '' : `${weekdayShort(local)} `;
+    return tr('until {time}', { time: day + clockTime(local) });
   }
 
   alertClass(a: WeatherAlert): string {

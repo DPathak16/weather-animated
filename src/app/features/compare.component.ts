@@ -1,3 +1,4 @@
+import { TrPipe, t as tr } from '../core/i18n';
 import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, takeUntil } from 'rxjs';
@@ -19,17 +20,17 @@ interface Side {
 @Component({
   selector: 'app-compare',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, TrPipe],
   template: `
     <section class="glass rounded-3xl p-5 sm:px-6" aria-labelledby="compare-title">
       <div class="flex flex-wrap items-center gap-3">
         <h2 id="compare-title" class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60">
           <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16M3 8h8M13 16h8" /></svg>
-          Compare with another city
+          {{ 'Compare with another city' | tr }}
         </h2>
         @if (other) {
           <button type="button" class="ml-auto rounded-full bg-white/12 px-3 py-1 text-xs font-semibold transition hover:bg-white/20" (click)="clear()">
-            Compare another
+            {{ 'Compare another' | tr }}
           </button>
         }
       </div>
@@ -38,8 +39,8 @@ interface Side {
         <div class="relative mt-3">
           <input
             type="text"
-            aria-label="City to compare with"
-            placeholder="Search for a city to compare"
+            [attr.aria-label]="'City to compare with' | tr"
+            [placeholder]="'Search for a city to compare' | tr"
             autocomplete="off"
             spellcheck="false"
             class="w-full rounded-2xl bg-white/10 px-4 py-2.5 text-[15px] outline-none transition placeholder:text-white/55 focus:bg-white/15 focus:ring-2 focus:ring-white/30"
@@ -51,7 +52,7 @@ interface Side {
             <span class="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-white/25 border-t-white" aria-hidden="true"></span>
           }
         </div>
-        <ul class="mt-3 flex flex-wrap gap-2" aria-label="Places to compare with">
+        <ul class="mt-3 flex flex-wrap gap-2" [attr.aria-label]="'Places to compare with' | tr">
           @for (p of choices(); track p.lat + ',' + p.lon) {
             <li>
               <button type="button" class="rounded-full bg-white/10 px-3 py-1.5 text-sm transition hover:bg-white/20" (click)="pick(p)">
@@ -70,14 +71,14 @@ interface Side {
           <table class="w-full min-w-[30rem] border-separate border-spacing-x-2 text-sm">
             <thead>
               <tr class="text-left">
-                <th scope="col" class="w-32"><span class="sr-only">Measure</span></th>
+                <th scope="col" class="w-32"><span class="sr-only">{{ 'Measure' | tr }}</span></th>
                 <th scope="col" class="pb-2 text-base font-semibold">{{ a.place.name }}</th>
                 <th scope="col" class="pb-2 text-base font-semibold">{{ b.place.name }}</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th scope="row" class="py-1.5 text-left font-normal text-white/60">Now</th>
+                <th scope="row" class="py-1.5 text-left font-normal text-white/60">{{ 'Now' | tr }}</th>
                 @for (s of [a, b]; track $index) {
                   <td class="py-1.5">
                     <span class="flex items-center gap-1.5">
@@ -98,7 +99,7 @@ interface Side {
             </tbody>
           </table>
         </div>
-        <h3 class="mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/60">The week, high / low</h3>
+        <h3 class="mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/60">{{ 'The week, high / low' | tr }}</h3>
         <div class="no-scrollbar -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1">
           @for (d of a.days; track d.date; let i = $index) {
             <div class="w-[4.6rem] shrink-0 rounded-2xl bg-white/8 px-2 py-2 text-center text-xs">
@@ -185,7 +186,7 @@ export class CompareComponent implements OnChanges, OnDestroy {
         },
         error: () => {
           this.loading = false;
-          this.error = `Couldn’t load the weather for ${p.name}.`;
+          this.error = tr('Couldn’t load the weather for {city}.', { city: p.name });
         },
       });
   }
@@ -225,19 +226,19 @@ export class CompareComponent implements OnChanges, OnDestroy {
     const diffH = offset(a) != null && offset(b) != null ? (offset(b)! - offset(a)!) / 3600 : null;
     const ahead =
       diffH == null || diffH === 0
-        ? 'Same time'
-        : `${Math.abs(diffH)} h ${diffH > 0 ? 'ahead' : 'behind'}`;
+        ? tr('Same time')
+        : tr(diffH > 0 ? '{h} h ahead' : '{h} h behind', { h: Math.abs(diffH) });
     return [
-      { name: 'Feels like', ...both((s) => this.t(s.f.current.apparent_temperature)) },
-      { name: 'Today', ...both((s) => `${this.t(s.days[0]?.hiC)} / ${this.t(s.days[0]?.loC)}`) },
-      { name: 'Rain chance', ...both(rain) },
-      { name: 'Wind', ...both((s) => formatSpeed(s.f.current.wind_speed_10m, this.units)) },
-      { name: 'Humidity', ...both((s) => `${s.f.current.relative_humidity_2m}%`) },
-      { name: 'UV peak', ...both((s) => String(uv(s))) },
-      { name: 'Sunrise', ...both((s) => clockTime(s.f.daily.sunrise?.[0])) },
-      { name: 'Sunset', ...both((s) => clockTime(s.f.daily.sunset?.[0])) },
+      { name: tr('Feels like'), ...both((s) => this.t(s.f.current.apparent_temperature)) },
+      { name: tr('Today'), ...both((s) => `${this.t(s.days[0]?.hiC)} / ${this.t(s.days[0]?.loC)}`) },
+      { name: tr('Rain chance'), ...both(rain) },
+      { name: tr('Wind'), ...both((s) => formatSpeed(s.f.current.wind_speed_10m, this.units)) },
+      { name: tr('Humidity'), ...both((s) => `${s.f.current.relative_humidity_2m}%`) },
+      { name: tr('UV peak'), ...both((s) => String(uv(s))) },
+      { name: tr('Sunrise'), ...both((s) => clockTime(s.f.daily.sunrise?.[0])) },
+      { name: tr('Sunset'), ...both((s) => clockTime(s.f.daily.sunset?.[0])) },
       {
-        name: 'Local time',
+        name: tr('Local time'),
         a: clockTime(a.f.current.time),
         b: `${clockTime(b.f.current.time)} (${ahead})`,
       },
