@@ -5,7 +5,9 @@ import { Suggestion } from './weather.models';
 
 const UNITS_KEY = 'wa.units';
 const RECENTS_KEY = 'wa.recents';
+const FAVORITES_KEY = 'wa.favorites';
 const MAX_RECENTS = 5;
+const MAX_FAVORITES = 8;
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -24,14 +26,15 @@ function write(key: string, value: unknown): void {
   }
 }
 
-const samePlace = (a: Suggestion, b: Suggestion) =>
+export const samePlace = (a: Suggestion, b: Suggestion) =>
   Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01;
 
-/** Preferences kept in the browser between visits: units and recently viewed places. */
+/** Preferences kept in the browser between visits: units, recent places and saved cities. */
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   readonly units = signal<Units>(read<Units>(UNITS_KEY, 'metric') === 'imperial' ? 'imperial' : 'metric');
-  readonly recents = signal<Suggestion[]>(this.validRecents(read<unknown>(RECENTS_KEY, [])));
+  readonly recents = signal<Suggestion[]>(this.validPlaces(read<unknown>(RECENTS_KEY, []), MAX_RECENTS));
+  readonly favorites = signal<Suggestion[]>(this.validPlaces(read<unknown>(FAVORITES_KEY, []), MAX_FAVORITES));
 
   setUnits(units: Units): void {
     this.units.set(units);
@@ -51,7 +54,24 @@ export class SettingsService {
     write(RECENTS_KEY, next);
   }
 
-  private validRecents(value: unknown): Suggestion[] {
+  isFavorite(place: Suggestion): boolean {
+    return this.favorites().some((p) => samePlace(p, place));
+  }
+
+  /** Saves a city, or un-saves it if it's already saved. Returns whether it's saved now. */
+  toggleFavorite(place: Suggestion): boolean {
+    const saved = this.isFavorite(place);
+    const next = saved
+      ? this.favorites().filter((p) => !samePlace(p, place))
+      : [...this.favorites(), { name: place.name, subtitle: place.subtitle, lat: place.lat, lon: place.lon }].slice(
+          -MAX_FAVORITES,
+        );
+    this.favorites.set(next);
+    write(FAVORITES_KEY, next);
+    return !saved;
+  }
+
+  private validPlaces(value: unknown, max: number): Suggestion[] {
     if (!Array.isArray(value)) return [];
     return value
       .filter(
@@ -59,6 +79,6 @@ export class SettingsService {
           !!p && typeof p.name === 'string' && typeof p.lat === 'number' && typeof p.lon === 'number',
       )
       .map((p) => ({ name: p.name, subtitle: typeof p.subtitle === 'string' ? p.subtitle : '', lat: p.lat, lon: p.lon }))
-      .slice(0, MAX_RECENTS);
+      .slice(0, max);
   }
 }

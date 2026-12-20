@@ -139,6 +139,12 @@ export function buildDays(daily: ForecastResponse['daily']): DayForecast[] {
   });
 }
 
+/** "3 PM" from a local time such as "2026-12-20T15:00". */
+export function hourLabel(isoLocal: string): string {
+  const hour = Number(isoLocal.slice(11, 13));
+  return `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
 /** Where the current hour sits in the hourly arrays (0 if it can't be found). */
 export function currentHourIndex(f: ForecastResponse): number {
   const hour = f.current.time.slice(0, 13); // "2026-12-20T00"
@@ -152,9 +158,8 @@ export function buildHours(f: ForecastResponse, count = 24): HourForecast[] {
   const h = f.hourly;
   return h.time.slice(start, start + count).map((time, j) => {
     const i = start + j;
-    const hour = Number(time.slice(11, 13));
     return {
-      label: j === 0 ? 'Now' : `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`,
+      label: j === 0 ? 'Now' : hourLabel(time),
       code: h.weather_code[i],
       icon: weatherIcon(h.weather_code[i], h.is_day[i] !== 0),
       tempC: h.temperature_2m[i],

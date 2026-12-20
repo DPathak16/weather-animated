@@ -35,6 +35,42 @@ export interface HourForecast {
 
 export type Suggestion = { name: string; subtitle: string; lat: number; lon: number };
 
+/** Just enough current weather for a saved-city chip. */
+export interface BriefWeather {
+  tempC: number;
+  code: number;
+  isDay: boolean;
+}
+
+/** Open-Meteo's answer when asked for the current weather at one or several places. */
+export interface CurrentOnlyResponse {
+  current: { temperature_2m: number; weather_code: number; is_day: number };
+}
+
+/** From Open-Meteo's air quality API. Pollen is only forecast for Europe; elsewhere it's null. */
+export interface AirQualityResponse {
+  current: {
+    time: string;
+    us_aqi: number | null;
+    /** All in µg/m³. */
+    pm2_5: number | null;
+    pm10: number | null;
+    ozone: number | null;
+    nitrogen_dioxide: number | null;
+    /** All in grains/m³. */
+    alder_pollen: number | null;
+    birch_pollen: number | null;
+    grass_pollen: number | null;
+    mugwort_pollen: number | null;
+    olive_pollen: number | null;
+    ragweed_pollen: number | null;
+  };
+  hourly: {
+    time: string[];
+    us_aqi: (number | null)[];
+  };
+}
+
 export interface GeoResult {
   results?: Array<{
     name: string;
@@ -71,6 +107,7 @@ export interface ForecastResponse {
     precipitation_probability: number[];
     weather_code: number[];
     is_day: number[];
+    wind_speed_10m: number[];
     uv_index: number[];
     /** In metres. */
     visibility: number[];

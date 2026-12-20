@@ -138,6 +138,34 @@
 
   <p class="sr-only" aria-live="polite">{{ status }}</p>
 
+  @if (settings.favorites().length) {
+    <nav aria-label="Saved cities" class="no-scrollbar -mx-4 -my-2 flex gap-2 overflow-x-auto px-4 py-2 animate-fade sm:-mx-6 sm:px-6">
+      @for (p of settings.favorites(); track p.lat + ',' + p.lon) {
+        <div class="group relative shrink-0">
+          <button
+            type="button"
+            class="glass flex items-center gap-1.5 rounded-2xl py-1 pl-1.5 pr-3.5 text-sm transition hover:-translate-y-0.5 hover:bg-slate-900/50"
+            [class]="isSelected(p) ? 'bg-slate-900/45 outline-2 outline-white/75' : ''"
+            [attr.aria-current]="isSelected(p) ? 'true' : null"
+            (click)="choose(p)"
+          >
+            <img [src]="favIcon(p)" alt="" class="size-9" />
+            <span class="font-medium">{{ p.name }}</span>
+            <span class="font-semibold tabular-nums text-white/90">{{ favBrief(p) ? t(favBrief(p)!.tempC) : '' }}</span>
+          </button>
+          <button
+            type="button"
+            class="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-slate-900/80 text-white/80 opacity-0 shadow transition hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+            [attr.aria-label]="'Remove ' + p.name + ' from saved cities'"
+            (click)="removeSaved(p, $event)"
+          >
+            <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+      }
+    </nav>
+  }
+
   @if (error) {
     <div class="glass mx-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm animate-rise" role="alert">
       <svg class="size-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5M12 16v.5" /></svg>
@@ -152,7 +180,29 @@
       <section class="grid items-end gap-6 lg:grid-cols-[1fr_minmax(0,24rem)]">
         <div class="animate-rise">
           <p class="text-sm font-medium text-white/80 text-shadow-sm">{{ localDate() }} · {{ localTime() }}</p>
-          <h1 class="mt-1 text-4xl font-semibold tracking-tight text-shadow-md sm:text-5xl">{{ placeName() }}</h1>
+          <div class="mt-1 flex items-center gap-3">
+            <h1 class="text-4xl font-semibold tracking-tight text-shadow-md sm:text-5xl">{{ placeName() }}</h1>
+            @if (canSave()) {
+              <button
+                type="button"
+                class="glass grid size-10 shrink-0 place-items-center rounded-full transition hover:scale-110 hover:bg-slate-900/50 focus-visible:outline-2 focus-visible:outline-white"
+                [attr.aria-pressed]="isSaved()"
+                [attr.aria-label]="isSaved() ? 'Remove ' + placeName() + ' from saved cities' : 'Save ' + placeName()"
+                [title]="isSaved() ? 'Saved. Click to remove' : 'Save this city'"
+                (click)="toggleSaved()"
+              >
+                <svg viewBox="0 0 24 24" class="size-5 transition" [class]="isSaved() ? 'text-amber-300' : 'text-white'" aria-hidden="true">
+                  <path
+                    d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5z"
+                    [attr.fill]="isSaved() ? 'currentColor' : 'none'"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            }
+          </div>
           @if (selectedPlace?.subtitle) {
             <p class="mt-0.5 text-white/75 text-shadow-sm">{{ selectedPlace?.subtitle }}</p>
           }
@@ -182,19 +232,44 @@
       <!-- ─── Next 24 hours ────────────────────────────────────────────────── -->
       @if (hours.length && spark) {
         <section class="glass rounded-3xl py-4 animate-rise [animation-delay:160ms]" [class.snow-cap]="snowing()" aria-labelledby="hourly-title">
-          <h2 id="hourly-title" class="mb-2 flex items-center gap-2 px-5 text-xs font-semibold uppercase tracking-wider text-white/60">
-            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-            Next 24 hours
-          </h2>
-          <div class="no-scrollbar overflow-x-auto px-2" tabindex="0" aria-label="Hourly forecast, scrolls sideways">
+          <div class="mb-2 flex items-center justify-between gap-3 px-5">
+            <h2 id="hourly-title" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+              Next 24 hours
+            </h2>
+            <button
+              type="button"
+              class="flex items-center gap-1.5 rounded-full bg-white/15 py-1.5 pl-2.5 pr-3.5 text-xs font-semibold transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+              [attr.aria-pressed]="playing"
+              (click)="togglePlay()"
+            >
+              <svg viewBox="0 0 24 24" class="size-3.5" fill="currentColor" aria-hidden="true">
+                @if (playing) {
+                  <rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" />
+                } @else {
+                  <path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z" />
+                }
+              </svg>
+              {{ playing ? 'Pause' : 'Play the day' }}
+            </button>
+          </div>
+          <div #hourStrip class="no-scrollbar overflow-x-auto px-2" tabindex="0" aria-label="Hourly forecast, scrolls sideways">
             <div class="relative" [style.width.px]="spark.width">
               <div class="flex">
                 @for (h of hours; track $index) {
-                  <div class="flex shrink-0 flex-col items-center" [style.width.px]="hourCol">
-                    <span class="text-xs font-medium" [class]="$first ? 'text-white' : 'text-white/70'">{{ h.label }}</span>
+                  <button
+                    type="button"
+                    class="flex shrink-0 flex-col items-center rounded-2xl pt-1 transition-colors hover:bg-white/10"
+                    [class]="isShownHour($index) ? 'bg-white/15' : ''"
+                    [style.width.px]="hourCol"
+                    [attr.aria-pressed]="isShownHour($index)"
+                    [attr.aria-label]="'Show the sky at ' + h.label + ': ' + labelFor(h.code) + ', ' + t(h.tempC)"
+                    (click)="pickHour($index)"
+                  >
+                    <span class="text-xs font-medium" [class]="$first || isShownHour($index) ? 'text-white' : 'text-white/70'">{{ h.label }}</span>
                     <img [src]="h.icon" alt="" class="size-12" [attr.title]="h.precip + '% chance of precipitation'" />
                     <span class="h-4 text-[11px] font-semibold text-sky-200">{{ h.precip >= 20 ? h.precip + '%' : '' }}</span>
-                  </div>
+                  </button>
                 }
               </div>
               <svg class="block overflow-visible" [attr.width]="spark.width" [attr.height]="spark.height" aria-hidden="true">
@@ -207,12 +282,45 @@
                 <path [attr.d]="spark.area" fill="url(#hour-fill)" />
                 <path [attr.d]="spark.line" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="2" stroke-linecap="round" />
                 @for (p of spark.points; track $index) {
-                  <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3" fill="#fff" />
+                  @if (isShownHour($index)) {
+                    <circle [attr.cx]="p.x" [attr.cy]="p.y" r="8" fill="#fff" fill-opacity="0.25" />
+                  }
+                  <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="isShownHour($index) ? 4.5 : 3" fill="#fff" />
                   <text [attr.x]="p.x" [attr.y]="p.y - 8" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">{{ t(p.c) }}</text>
                 }
               </svg>
             </div>
           </div>
+
+          <div class="mt-3 flex items-center gap-3 px-5">
+            <span class="w-9 text-xs font-medium text-white/60">Now</span>
+            <input
+              type="range"
+              class="range-sky flex-1"
+              min="0"
+              [max]="hours.length - 1"
+              step="1"
+              [value]="previewIndex ?? 0"
+              [style.--fill]="sliderFill() + '%'"
+              aria-label="Show the sky hour by hour"
+              [attr.aria-valuetext]="sliderText()"
+              (input)="onSlider($event)"
+            />
+            <span class="w-11 text-right text-xs font-medium text-white/60">{{ hours[hours.length - 1].label }}</span>
+          </div>
+          @if (previewHour(); as ph) {
+            <div class="mx-4 mt-3 flex items-center gap-3 rounded-2xl bg-white/10 py-2 pl-3 pr-2 text-sm animate-fade">
+              <img [src]="ph.icon" alt="" class="-my-1 size-9 shrink-0" />
+              <p class="min-w-0 flex-1">
+                The sky is showing <span class="font-semibold">{{ ph.label }}</span>: {{ labelFor(ph.code) }}, {{ t(ph.tempC) }}
+              </p>
+              <button type="button" class="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow transition hover:bg-white/90" (click)="backToNow()">
+                Back to now
+              </button>
+            </div>
+          } @else {
+            <p class="mt-2 px-5 text-xs text-white/55">Drag the slider, tap an hour or press Play to watch the sky change through the day.</p>
+          }
         </section>
       }
 
@@ -336,6 +444,56 @@
           </div>
         </section>
       </div>
+
+      <!-- ─── Air quality ────────────────────────────────────────────────── -->
+      @if (airView; as a) {
+        <section class="glass rounded-3xl p-5 animate-rise [animation-delay:540ms] sm:px-6" [class.snow-cap]="snowing()" aria-labelledby="air-title">
+          <div class="grid gap-x-10 gap-y-4 md:grid-cols-2">
+          <div>
+          <h2 id="air-title" class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white/60">
+            <img src="icons/wind.svg" alt="" class="-m-1.5 size-7" />Air quality
+          </h2>
+          <div class="mt-2 flex flex-wrap items-baseline gap-x-3">
+            <span class="text-4xl font-light tabular-nums">{{ a.aqi }}</span>
+            <span class="text-lg font-medium" [style.color]="a.level.color">{{ a.level.label }}</span>
+            <span class="ml-auto text-[11px] text-white/50" title="United States Air Quality Index, 0–500">US AQI</span>
+          </div>
+          <div class="aqi-bar relative mt-3 h-1.5 rounded-full">
+            <div class="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900/40 bg-white" [style.left.%]="a.marker"></div>
+          </div>
+          <p class="mt-3 text-sm text-white/85">{{ a.level.advice }}</p>
+          @if (a.peak) {
+            <p class="mt-1 text-xs font-medium text-amber-200">{{ a.peak }}</p>
+          }
+          </div>
+          <div class="md:pt-6">
+          <dl class="grid grid-cols-4 gap-2 text-center">
+            @for (item of a.pollutants; track item.name) {
+              <div class="rounded-2xl bg-white/8 px-1 py-2">
+                <dt class="text-[11px] text-white/60">{{ item.name }}</dt>
+                <dd class="text-sm font-semibold tabular-nums">{{ item.value }}</dd>
+              </div>
+            }
+          </dl>
+          <p class="mt-1 text-right text-[10px] text-white/45">µg/m³</p>
+          @if (a.pollen) {
+            <div class="mt-3 border-t border-white/10 pt-3">
+              <h3 class="text-[11px] font-semibold uppercase tracking-wider text-white/60">Pollen</h3>
+              @if (a.pollen.length) {
+                <ul class="mt-2 flex flex-wrap gap-1.5">
+                  @for (pl of a.pollen; track pl.name) {
+                    <li class="rounded-full bg-white/10 px-2.5 py-1 text-xs"><span class="font-medium">{{ pl.name }}</span> · {{ pl.level }}</li>
+                  }
+                </ul>
+              } @else {
+                <p class="mt-1 text-sm text-white/75">No pollen in the air right now.</p>
+              }
+            </div>
+          }
+          </div>
+          </div>
+        </section>
+      }
     </main>
   } @empty {
     @if (loading) {

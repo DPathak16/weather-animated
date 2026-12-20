@@ -1,4 +1,4 @@
-import type { ForecastResponse } from '../core/weather.models';
+import type { AirQualityResponse, ForecastResponse } from '../core/weather.models';
 
 export interface FixtureOptions {
   /** Local time of the "current" reading, such as "2026-12-19T22:45". */
@@ -47,6 +47,7 @@ export function makeForecast(o: FixtureOptions = {}): ForecastResponse {
       precipitation_probability: hourly.map((_, i) => o.hourlyPrecip?.(i) ?? 0),
       weather_code: hourly.map((_, i) => o.hourlyCodes?.(i) ?? code),
       is_day: hourly.map((_, i) => (hourOf(i) >= 8 && hourOf(i) < 17 ? 1 : 0)),
+      wind_speed_10m: hourly.map((_, i) => 10 + (i % 6)),
       uv_index: hourly.map((_, i) => (hourOf(i) >= 10 && hourOf(i) <= 14 ? 1.2 : 0)),
       visibility: hourly.map(() => 24_000),
     },
@@ -59,6 +60,37 @@ export function makeForecast(o: FixtureOptions = {}): ForecastResponse {
       uv_index_max: [1.2, 0.8, 1.5],
       sunrise: ['2026-12-19T07:46', '2026-12-20T07:47', '2026-12-21T07:47'],
       sunset: ['2026-12-19T16:43', '2026-12-20T16:44', '2026-12-21T16:44'],
+    },
+  };
+}
+
+/** An air quality reading for 22:00 on Dec 19, 2026, with the hourly AQI from midnight. */
+export function makeAirQuality(o: { aqi?: number | null; laterAqi?: number; pollen?: boolean } = {}): AirQualityResponse {
+  const aqi = o.aqi === undefined ? 42 : o.aqi;
+  const time = Array.from({ length: 48 }, (_, i) => {
+    const t = new Date(Date.UTC(2026, 11, 19, i));
+    return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}T${pad(t.getUTCHours())}:00`;
+  });
+  const pollen = o.pollen ? 0 : null;
+  return {
+    current: {
+      time: '2026-12-19T22:00',
+      us_aqi: aqi,
+      pm2_5: 8.4,
+      pm10: 12.1,
+      ozone: 54,
+      nitrogen_dioxide: 9.6,
+      alder_pollen: pollen,
+      birch_pollen: o.pollen ? 35 : null,
+      grass_pollen: o.pollen ? 4 : null,
+      mugwort_pollen: pollen,
+      olive_pollen: pollen,
+      ragweed_pollen: pollen,
+    },
+    hourly: {
+      time,
+      // Hour 40 is 4 PM the next day.
+      us_aqi: time.map((_, i) => (i === 40 && o.laterAqi != null ? o.laterAqi : aqi)),
     },
   };
 }
