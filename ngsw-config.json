@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/@angular/service-worker/config/schema.json",
+  "index": "/index.html",
+  "assetGroups": [
+    {
+      "name": "app",
+      "installMode": "prefetch",
+      "resources": {
+        "files": ["/favicon.ico", "/favicon.svg", "/index.html", "/manifest.webmanifest", "/*.css", "/*.js"]
+      }
+    },
+    {
+      "name": "assets",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": ["/icons/**", "/icons-app/**", "/*.png", "/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"]
+      }
+    }
+  ],
+  "dataGroups": [
+    {
+      "name": "forecasts",
+      "urls": ["https://api.open-meteo.com/v1/forecast**", "https://air-quality-api.open-meteo.com/**"],
+      "cacheConfig": { "strategy": "freshness", "maxSize": 40, "maxAge": "3d", "timeout": "8s" }
+    },
+    {
+      "name": "slow-changing",
+      "urls": ["https://archive-api.open-meteo.com/**", "https://geocoding-api.open-meteo.com/**"],
+      "cacheConfig": { "strategy": "performance", "maxSize": 60, "maxAge": "7d" }
+    }
+  ]
+}

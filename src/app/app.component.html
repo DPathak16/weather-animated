@@ -180,6 +180,13 @@
     </nav>
   }
 
+  @if (offline && forecast) {
+    <div class="glass mx-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm animate-rise" role="status">
+      <svg class="size-4 text-sky-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19h.01M3 3l18 18" /></svg>
+      You’re offline. Showing the forecast saved at {{ updatedAt() }}.
+    </div>
+  }
+
   @if (error) {
     <div class="glass mx-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm animate-rise" role="alert">
       <svg class="size-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5M12 16v.5" /></svg>

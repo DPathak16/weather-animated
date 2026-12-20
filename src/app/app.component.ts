@@ -128,8 +128,10 @@ export class AppComponent implements OnDestroy {
   error = '';
   /** Read out by screen readers when it changes. */
   status = 'Search for a city or use your location.';
-  /** Ticks every 30 s so the local clock stays current. */
+  /** Ticks every 10 s so the local clock stays current. */
   now = Date.now();
+  /** Whether the device is offline; the page then shows the last forecast it saved. */
+  offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   private destroy$ = new Subject<void>();
   private query$ = new Subject<string>();
@@ -325,7 +327,9 @@ export class AppComponent implements OnDestroy {
         error: () => {
           this.loading = false;
           if (!quiet) {
-            this.error = 'Couldn’t load the weather. Check your connection and try again.';
+            this.error = this.offline
+              ? 'You’re offline, and this place isn’t saved on this device yet.'
+              : 'Couldn’t load the weather. Check your connection and try again.';
             this.status = this.error;
           }
         },
@@ -639,6 +643,23 @@ export class AppComponent implements OnDestroy {
     this.ambientControls = true;
     clearTimeout(this.ambientTimer);
     this.ambientTimer = setTimeout(() => (this.ambientControls = false), 3000);
+  }
+
+  @HostListener('window:online')
+  onOnline() {
+    this.offline = false;
+    // Back online: fetch a fresh forecast straight away.
+    if (this.selectedPlace && !this.loading) this.loadWeather(this.selectedPlace, true);
+  }
+
+  @HostListener('window:offline')
+  onOffline() {
+    this.offline = true;
+  }
+
+  /** When the forecast on screen was made, for the offline notice: "3:45 PM". */
+  updatedAt(): string {
+    return clockTime(this.forecast?.current.time);
   }
 
   @HostListener('document:keydown.escape')
