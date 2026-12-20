@@ -22,7 +22,7 @@ import { BriefWeather, DayForecast, ForecastResponse, HourForecast, Suggestion }
 import { moonAt } from './core/moon';
 import { buildDays, buildHours, clockTime, currentHourIndex, weatherIcon, weatherLabel } from './core/weather-theme-util';
 import { AmbientSoundService } from './scene/ambient-sound.service';
-import { DEFAULT_SCENE, sceneParamsAt, sceneParamsFrom } from './scene/scene-params';
+import { DEFAULT_SCENE, sceneParamsFrom, timelapseScene, timelapseTime } from './scene/scene-params';
 import { SceneParams } from './scene/scene-types';
 import { WeatherSceneComponent } from './scene/weather-scene.component';
 
@@ -41,7 +41,9 @@ export const POPULAR_PLACES: Suggestion[] = [
 
 const REFRESH_MS = 15 * 60_000;
 /** How long the time-lapse stays on each hour. */
-export const PLAY_STEP_MS = 1500;
+/** Playing the day: how long each hour takes, and how often the sky moves on. */
+export const PLAY_MS_PER_HOUR = 1200;
+export const PLAY_FRAME_MS = 1000 / 30;
 
 const placeKey = (p: Suggestion) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 
@@ -79,7 +81,11 @@ export class AppComponent implements OnDestroy {
   private hourStart = 0;
 
   /** The hour the sky is showing in the time-lapse (index into `hours`), or null for now. */
-  previewIndex: number | null = null;
+  /**
+   * Where the time-lapse is, in hours along the strip: null for now, 1 for the next hour's column,
+   * and anything in between while the slider glides.
+   */
+  previewPos: number | null = null;
   playing = false;
   private stopPlay$ = new Subject<void>();
   @ViewChild('hourStrip') private hourStrip?: ElementRef<HTMLElement>;
@@ -323,11 +329,11 @@ export class AppComponent implements OnDestroy {
 
     // A refresh keeps the time-lapse where it is; a new place starts back at now.
     if (!quiet) this.stopPlaying();
-    if (quiet && this.previewIndex != null) {
-      this.previewIndex = Math.min(this.previewIndex, this.hours.length - 1);
-      this.scene = sceneParamsAt(data, this.hourStart + this.previewIndex);
+    if (quiet && this.previewPos != null) {
+      this.previewPos = Math.min(this.previewPos, this.hours.length - 1);
+      this.scene = timelapseScene(data, this.hourStart, this.previewPos);
     } else {
-      this.previewIndex = null;
+      this.previewPos = null;
       this.scene = sceneParamsFrom(data);
     }
     this.sound.setScene(this.scene);
@@ -340,24 +346,47 @@ export class AppComponent implements OnDestroy {
 
   // ─── Sky time-lapse ────────────────────────────────────────────────────────
 
-  /** Shows the sky for one hour of the 24-hour forecast; 0 means now. */
-  previewAt(index: number) {
+  /** The column nearest the time-lapse: highlighted in the strip. Null for now. */
+  get previewIndex(): number | null {
+    return this.previewPos == null ? null : Math.round(this.previewPos);
+  }
+
+  /**
+   * Shows the sky `pos` hours along the strip (0 is now; in between hours it glides). The strip
+   * scrolls smoothly to a tapped hour, or follows along exactly while dragging and playing.
+   */
+  previewAt(pos: number, scroll: 'smooth' | 'follow' = 'smooth') {
     if (!this.forecast || !this.hours.length) return;
-    const i = Math.max(0, Math.min(Math.round(index), this.hours.length - 1));
-    if (i === 0) {
-      this.previewIndex = null;
-      this.scene = sceneParamsFrom(this.forecast);
-    } else {
-      this.previewIndex = i;
-      this.scene = sceneParamsAt(this.forecast, this.hourStart + i);
-    }
+    const p = Math.max(0, Math.min(pos, this.hours.length - 1));
+    this.previewPos = p > 0 ? p : null;
+    this.scene = timelapseScene(this.forecast, this.hourStart, p);
     this.sound.setScene(this.scene);
-    this.scrollToHour(i);
+    this.scrollToPosition(p, scroll === 'smooth');
   }
 
   onSlider(e: Event) {
     this.stopPlaying();
-    this.previewAt(Number((e.target as HTMLInputElement).value));
+    this.previewAt(Number((e.target as HTMLInputElement).value), 'follow');
+  }
+
+  /** Arrow keys on the slider step a whole hour at a time; Page Up and Down three hours. */
+  onSliderKey(e: KeyboardEvent) {
+    const pos = this.previewPos ?? 0;
+    const last = this.hours.length - 1;
+    const next: Record<string, number> = {
+      ArrowRight: Math.floor(pos + 1e-6) + 1,
+      ArrowUp: Math.floor(pos + 1e-6) + 1,
+      ArrowLeft: Math.ceil(pos - 1e-6) - 1,
+      ArrowDown: Math.ceil(pos - 1e-6) - 1,
+      PageUp: Math.round(pos) + 3,
+      PageDown: Math.round(pos) - 3,
+      Home: 0,
+      End: last,
+    };
+    if (!(e.key in next)) return;
+    e.preventDefault();
+    this.stopPlaying();
+    this.previewAt(next[e.key]);
   }
 
   /** Picks an hour by clicking its column. */
@@ -371,7 +400,7 @@ export class AppComponent implements OnDestroy {
     this.previewAt(0);
   }
 
-  /** Plays through the next 24 hours, one hour every 1.5 s, and stops at the last one. */
+  /** Plays through the next 24 hours, gliding smoothly (an hour every 1.2 s), and stops at the end. */
   togglePlay() {
     if (this.playing) {
       this.stopPlaying();
@@ -379,13 +408,14 @@ export class AppComponent implements OnDestroy {
     }
     if (!this.hours.length) return;
     const last = this.hours.length - 1;
-    if ((this.previewIndex ?? 0) >= last) this.previewAt(0);
+    if ((this.previewPos ?? 0) >= last) this.previewAt(0);
     this.playing = true;
-    interval(PLAY_STEP_MS)
+    const step = PLAY_FRAME_MS / PLAY_MS_PER_HOUR;
+    interval(PLAY_FRAME_MS)
       .pipe(takeUntil(this.stopPlay$), takeUntil(this.destroy$))
       .subscribe(() => {
-        const next = (this.previewIndex ?? 0) + 1;
-        this.previewAt(next);
+        const next = Math.min((this.previewPos ?? 0) + step, last);
+        this.previewAt(next, 'follow');
         if (next >= last) this.stopPlaying();
       });
   }
@@ -396,35 +426,58 @@ export class AppComponent implements OnDestroy {
     this.stopPlay$.next();
   }
 
+  /** The hour nearest the time-lapse, for its icon. Null for now. */
   previewHour(): HourForecast | null {
-    return this.previewIndex == null ? null : (this.hours[this.previewIndex] ?? null);
+    const i = this.previewIndex;
+    return i == null ? null : (this.hours[i] ?? null);
   }
 
-  /** Which column is highlighted: the previewed hour, or "Now". */
+  /** The time the sky is showing: "Now", "7 PM", or between hours "7:40 PM" (to 5 minutes). */
+  previewTime(): string {
+    if (this.previewPos == null || !this.forecast) return 'Now';
+    const time = timelapseTime(this.forecast, this.hourStart, this.previewPos);
+    const [hh, mm] = time.slice(11, 16).split(':').map(Number);
+    let minutes = Math.round((hh * 60 + mm) / 5) * 5;
+    minutes %= 24 * 60;
+    const hour = Math.floor(minutes / 60);
+    const min = minutes % 60;
+    const h12 = hour % 12 || 12;
+    const ampm = hour < 12 ? 'AM' : 'PM';
+    return min ? `${h12}:${String(min).padStart(2, '0')} ${ampm}` : `${h12} ${ampm}`;
+  }
+
+  /** Which column is highlighted: the one nearest the time-lapse, or "Now". */
   isShownHour(i: number): boolean {
     return (this.previewIndex ?? 0) === i;
   }
 
   sliderFill(): number {
-    return this.hours.length > 1 ? ((this.previewIndex ?? 0) / (this.hours.length - 1)) * 100 : 0;
+    return this.hours.length > 1 ? ((this.previewPos ?? 0) / (this.hours.length - 1)) * 100 : 0;
   }
 
   sliderText(): string {
-    const h = this.hours[this.previewIndex ?? 0];
-    return h ? `${h.label}: ${weatherLabel(h.code)}, ${this.t(h.tempC, true)}` : '';
+    return `${this.previewTime()}: ${weatherLabel(this.scene.code)}, ${this.t(this.scene.tempC, true)}`;
+  }
+
+  /** Where the playhead line sits across the strip, in pixels. */
+  playheadX(): number {
+    return (this.previewPos ?? 0) * HOUR_COL + HOUR_COL / 2;
   }
 
   labelFor(code: number): string {
     return weatherLabel(code);
   }
 
-  /** Keeps the shown hour in view in the sideways-scrolling strip, without moving the page. */
-  private scrollToHour(i: number) {
+  /**
+   * Keeps the time-lapse in view in the sideways-scrolling strip, without moving the page:
+   * a smooth scroll to a tapped hour, or following exactly along while dragging or playing.
+   */
+  private scrollToPosition(pos: number, smooth: boolean) {
     const strip = this.hourStrip?.nativeElement;
     if (!strip) return;
-    const center = i * HOUR_COL + HOUR_COL / 2;
+    const center = pos * HOUR_COL + HOUR_COL / 2;
     const left = Math.max(0, center - strip.clientWidth / 2);
-    if (typeof strip.scrollTo === 'function') strip.scrollTo({ left, behavior: 'smooth' });
+    if (smooth && typeof strip.scrollTo === 'function') strip.scrollTo({ left, behavior: 'smooth' });
     else strip.scrollLeft = left;
   }
 
