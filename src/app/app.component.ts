@@ -1,27 +1,27 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostBinding, OnDestroy } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap, takeUntil } from 'rxjs';
 
 import { WeatherService } from './core/weather.service';
-import { DayForecast, ForecastResponse, Suggestion, WeatherTheme } from './core/weather.models';
-import { buildDays, themeFromOpenMeteo, weatherLabel } from './core/weather-theme-util';
+import { DayForecast, ForecastResponse, Suggestion } from './core/weather.models';
+import { buildDays, weatherLabel } from './core/weather-theme-util';
+import { AmbientSoundService } from './scene/ambient-sound.service';
+import { DEFAULT_SCENE, sceneParamsFrom } from './scene/scene-params';
+import { SceneParams } from './scene/scene-types';
+import { WeatherSceneComponent } from './scene/weather-scene.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, WeatherSceneComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
 })
 export class AppComponent implements OnDestroy {
-  @HostBinding('class') get hostClass() {
-    return `theme-${this.theme}${this.isNight ? ' is-night' : ''}`;
-  }
-
-  theme: WeatherTheme = 'clear';
-  /** True between local sunset and sunrise at the selected place. */
-  isNight = false;
+  /** What the animated background and the ambient sound show and play. */
+  scene: SceneParams = DEFAULT_SCENE;
+  soundOn = false;
   days: DayForecast[] = [];
   cityQuery = '';
   suggestions: Suggestion[] = [];
@@ -34,7 +34,10 @@ export class AppComponent implements OnDestroy {
   private destroy$ = new Subject<void>();
   private query$ = new Subject<string>();
 
-  constructor(private weather: WeatherService) {
+  constructor(
+    private weather: WeatherService,
+    private sound: AmbientSoundService,
+  ) {
     this.query$
       .pipe(
         debounceTime(250),
@@ -58,6 +61,21 @@ export class AppComponent implements OnDestroy {
     this.cityQuery = `${s.name}${s.subtitle ? ', ' + s.subtitle : ''}`;
     this.suggestions = [];
     this.loadWeather(s.lat, s.lon);
+  }
+
+  /** Sound has to start from a click: browsers block audio until the person interacts. */
+  async toggleSound() {
+    if (this.sound.enabled) {
+      this.sound.disable();
+      this.soundOn = false;
+      return;
+    }
+    try {
+      await this.sound.enable();
+      this.soundOn = true;
+    } catch {
+      this.status = 'Sound isn’t available in this browser.';
+    }
   }
 
   useMyLocation() {
@@ -100,8 +118,8 @@ export class AppComponent implements OnDestroy {
         next: (data) => {
           this.forecast = data;
           this.days = buildDays(data.daily);
-          this.isNight = data.current.is_day === 0;
-          this.theme = themeFromOpenMeteo(data.current.weather_code, !this.isNight);
+          this.scene = sceneParamsFrom(data);
+          this.sound.setScene(this.scene);
           this.status = `Showing weather${this.selectedPlace?.name ? ` for ${this.selectedPlace.name}` : ''}.`;
           this.loading = false;
         },
@@ -128,5 +146,6 @@ export class AppComponent implements OnDestroy {
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();
+    if (this.sound.enabled) this.sound.disable();
   }
 }
