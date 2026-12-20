@@ -82,7 +82,12 @@ export interface GeoResult {
 }
 
 export interface ForecastResponse {
+  /** Where the forecast is for (Open-Meteo snaps to its grid, so close to the place asked for). */
+  latitude?: number;
+  longitude?: number;
   timezone: string;
+  /** The place's offset from UTC, which turns its local times into real moments. */
+  utc_offset_seconds?: number;
   current: {
     /** Local time such as "2026-12-20T00:15". */
     time: string;

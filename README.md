@@ -24,7 +24,9 @@ The weather for any city, on an animated sky that matches it: rain when it's rai
   - **Freezing rain** falls as rain with ice pellets mixed in.
   - **Thunderstorms** have branching lightning that lights up the clouds from inside, with a sky flash.
   - Puffy, shaded **clouds** drift with the wind, and **fog** rolls past in layers.
-  - The **sun** moves from sunrise to sunset, and the sky turns warm near dawn and dusk. At **night** there are stars, the odd shooting star, and the moon in its actual phase.
+  - The **sun** is a round, glowing disc that moves from sunrise to sunset, and the sky turns warm near dawn and dusk. At **night** there are stars and the odd shooting star.
+  - The **moon** is the real one over the city you picked: its exact phase, tilted the way it really looks from there (a crescent lies on its back near the equator, and the lit side is on the other side south of the equator), rising, crossing and setting at its real times. It's only there while it's above the horizon, faintly shows its dark side by earthshine, and can appear pale in the daytime sky. South of the equator the sun and moon cross from right to left, as they do when you face north.
+  - On a **clear night** the weather icons show that same moon, or just stars while it's down.
   - The weather cross-fades when you pick another city. With "reduce motion" turned on in your system settings, the sky stays still.
 - **Weather sounds** (speaker button, off until you turn it on): rain, wind that rises with wind speed, thunder after each lightning strike, birds by day, crickets or an owl at night. All made in the browser with the Web Audio API, with no audio files.
 
@@ -33,6 +35,7 @@ The weather for any city, on an animated sky that matches it: rain when it's rai
 - [Angular 19](https://angular.dev) (standalone components) and TypeScript
 - [Tailwind CSS 4](https://tailwindcss.com) for the layout and the frosted-glass look
 - [Meteocons](https://github.com/basmilius/weather-icons) animated weather icons (MIT)
+- [SunCalc](https://github.com/mourner/suncalc) for the moon's phase, tilt and position (BSD-2-Clause)
 - Canvas 2D for the animated sky and the Web Audio API for sound
 - [Open-Meteo](https://open-meteo.com) for the forecast, air quality and city search: free, no API key needed
 - Deployed on [Vercel](https://vercel.com)
@@ -79,15 +82,16 @@ src/
     core/weather.models.ts         API response and view types
     core/weather-theme-util.ts     Weather codes → scene, label, icon; daily and hourly rows
     core/insights.ts               Rain and snow heads-up, temperature curve, sun position, colours
+    core/moon.ts                   The real moon from a place and time; the clear-night moon and stars icons
     core/air-quality.ts            AQI bands and advice, pollen levels, the air quality panel
     core/units.ts                  °C/°F, km/h/mph, compass points, UV levels
     core/settings.service.ts       Units, recent places and saved cities, kept in the browser
     scene/weather-scene.component.ts  The canvas behind the page and its animation loop
     scene/scene-engine.ts          Puts the layers together and fades between weathers
-    scene/sky.ts, celestial.ts     Sky colours; sun, moon (with phase) and stars
+    scene/sky.ts, celestial.ts     Sky colours; the sun, the moon (phase, tilt, seas, earthshine) and stars
     scene/clouds.ts, precipitation.ts, glass.ts, lightning.ts, fog.ts
                                    The weather layers
-    scene/scene-params.ts          Forecast → scene for now or any hour: sun/moon position, moon phase, rain strength
+    scene/scene-params.ts          Forecast → scene for now or any hour: sun position, the real moon, rain strength
     scene/ambient-sound.service.ts The generated weather sounds
 ```
 

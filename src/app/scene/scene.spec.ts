@@ -1,7 +1,9 @@
+import { MoonView, moonView } from '../core/moon';
 import type { ForecastResponse, WeatherTheme } from '../core/weather.models';
 import { soundMix } from './ambient-sound.service';
+import { Moon, Sun } from './celestial';
 import { SceneEngine } from './scene-engine';
-import { DEFAULT_SCENE, cloudCover, moonPhase, precipitationLevel, sceneParamsAt, sceneParamsFrom, skyArc } from './scene-params';
+import { DEFAULT_SCENE, cloudCover, precipitationLevel, sceneParamsAt, sceneParamsFrom, skyArc } from './scene-params';
 import { SceneParams } from './scene-types';
 import { horizonGlow, skyPalette } from './sky';
 import { makeForecast } from '../testing/forecast-fixture';
@@ -31,20 +33,13 @@ describe('scene parameters', () => {
     expect(cloudCover(2)).toBeLessThan(cloudCover(3));
   });
 
-  it('works out the moon phase', () => {
-    // New moon on 11 Jan 2024 11:57 UTC; full moon on 25 Jan 2024 17:54 UTC.
-    const atNew = moonPhase(new Date(Date.UTC(2024, 0, 11, 11, 57)));
-    expect(Math.min(atNew, 1 - atNew)).toBeLessThan(0.03);
-    expect(moonPhase(new Date(Date.UTC(2024, 0, 25, 17, 54)))).toBeCloseTo(0.5, 1);
-  });
-
   it('places the sun along its arc from sunrise to sunset', () => {
     expect(skyArc(forecastAt('2026-12-19T08:00', 1))).toBeCloseTo(0, 5);
     expect(skyArc(forecastAt('2026-12-19T12:00', 1))).toBeCloseTo(0.5, 5);
     expect(skyArc(forecastAt('2026-12-19T16:00', 1))).toBeCloseTo(1, 5);
   });
 
-  it('places the moon along its arc through the night', () => {
+  it('tracks how far through the night it is', () => {
     // 16 h of night from 16:00: 20:00 is a quarter through, 04:00 three quarters.
     expect(skyArc(forecastAt('2026-12-19T20:00', 0))).toBeCloseTo(0.25, 5);
     expect(skyArc(forecastAt('2026-12-19T04:00', 0))).toBeCloseTo(0.75, 5);
@@ -56,10 +51,28 @@ describe('scene parameters', () => {
     expect(skyArc(f)).toBe(DEFAULT_SCENE.arc);
   });
 
-  it('builds scene parameters from a forecast', () => {
-    const p = sceneParamsFrom(forecastAt('2026-12-19T20:00', 0, 63, 7), new Date(Date.UTC(2024, 0, 25, 17, 54)));
+  it('builds scene parameters from a forecast, with the real moon over the place', () => {
+    const now = new Date('2026-12-20T01:00Z');
+    const p = sceneParamsFrom(forecastAt('2026-12-19T20:00', 0, 63, 7), now);
     expect(p).toEqual(jasmine.objectContaining({ theme: 'rain', isNight: true, code: 63, windKmh: 12, tempC: 7 }));
-    expect(p.moonPhase).toBeCloseTo(0.5, 1);
+    expect(p.moon).toEqual(moonView(now, 43.7, -79.4));
+    expect(p.mirrored).toBeFalse();
+  });
+
+  it('draws the scene the other way round south of the equator', () => {
+    const f = forecastAt('2026-12-19T20:00', 0);
+    f.latitude = -33.87;
+    f.longitude = 151.2;
+    expect(sceneParamsFrom(f).mirrored).toBeTrue();
+  });
+
+  it('without the place’s coordinates, the moon follows the night', () => {
+    const f = forecastAt('2026-12-19T20:00', 0);
+    delete f.latitude;
+    delete f.longitude;
+    const p = sceneParamsFrom(f, new Date('2026-12-20T01:00Z'));
+    expect(p.moon.arc).toBeCloseTo(0.25, 5);
+    expect(p.moon.fraction).toBeCloseTo(moonView(new Date('2026-12-20T01:00Z')).fraction, 5);
   });
 
   it('builds the scene for any hour of the forecast, using that day’s sunrise and sunset', () => {
@@ -72,6 +85,14 @@ describe('scene parameters', () => {
     expect(sceneParamsAt(f, 26)).toEqual(jasmine.objectContaining({ theme: 'cloudy', isNight: true, code: 3 }));
     // Out-of-range indexes are clamped.
     expect(sceneParamsAt(f, 999).code).toBe(73);
+  });
+
+  it('shows the moon as it will be at that hour', () => {
+    const f = makeForecast({ time: '2026-12-19T22:45', code: 0 });
+    // Hour 22 is 10 PM in Toronto (UTC−5); the scene uses the middle of the hour.
+    expect(sceneParamsAt(f, 22).moon).toEqual(moonView(new Date('2026-12-20T03:30Z'), 43.7, -79.4));
+    // By 5 AM the moon has set.
+    expect(sceneParamsAt(f, 29).moon.altitude).toBeLessThan(0);
   });
 
   it('warms the sky near sunrise and sunset only', () => {
@@ -189,5 +210,100 @@ describe('SceneEngine', () => {
     for (let i = 0; i < 60 * 15; i++) engine.frame(1 / 60);
     expect(strikes.length).toBeGreaterThan(0);
     expect(strikes.every((n) => n >= 0 && n <= 1)).toBeTrue();
+  });
+});
+
+/** Pixels brighter than `threshold`, as offsets from (cx, cy). */
+function brightPixels(draw: (ctx: CanvasRenderingContext2D) => void, cx: number, cy: number, threshold = 150) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 400;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 400, 400);
+  draw(ctx);
+  const data = ctx.getImageData(0, 0, 400, 400).data;
+  const points: { x: number; y: number }[] = [];
+  for (let y = 0; y < 400; y++) {
+    for (let x = 0; x < 400; x++) {
+      const i = (y * 400 + x) * 4;
+      if (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] > threshold) points.push({ x: x + 0.5 - cx, y: y + 0.5 - cy });
+    }
+  }
+  return points;
+}
+
+const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+const extent = (values: number[]) => Math.max(...values) - Math.min(...values) + 1;
+
+describe('drawing the sun and moon', () => {
+  function drawMoon(view: Partial<MoonView>) {
+    const moon = new Moon();
+    moon.resize(400, 400);
+    moon.setView({ fraction: 0.5, phase: 0.25, litAngle: 0, faceAngle: 0, arc: 0.5, altitude: 40, ...view });
+    moon.target = 1;
+    moon.snap();
+    const { x, y, r } = moon.geometry();
+    return { points: brightPixels((ctx) => moon.draw(ctx), x, y), r };
+  }
+
+  it('draws a crescent as a thin sliver on the lit side', () => {
+    const { points, r } = drawMoon({ fraction: 0.15, litAngle: 0 });
+    const disc = Math.PI * r * r;
+    expect(points.length / disc).toBeGreaterThan(0.08);
+    expect(points.length / disc).toBeLessThan(0.22);
+    expect(mean(points.map((p) => p.x))).toBeGreaterThan(0.5 * r);
+    expect(points.every((p) => p.x > -0.05 * r)).toBeTrue();
+  });
+
+  it('turns the crescent to face the way the lit side really faces', () => {
+    const { points, r } = drawMoon({ fraction: 0.15, litAngle: Math.PI / 2 }); // lit side down
+    expect(mean(points.map((p) => p.y))).toBeGreaterThan(0.5 * r);
+    expect(Math.abs(mean(points.map((p) => p.x)))).toBeLessThan(0.1 * r);
+  });
+
+  it('draws a gibbous moon as most of the disc', () => {
+    const { points, r } = drawMoon({ fraction: 0.8 });
+    const share = points.length / (Math.PI * r * r);
+    expect(share).toBeGreaterThan(0.68);
+    expect(share).toBeLessThan(0.9);
+  });
+
+  it('draws the full moon as a round disc', () => {
+    const { points, r } = drawMoon({ fraction: 1 });
+    const w = extent(points.map((p) => p.x));
+    const h = extent(points.map((p) => p.y));
+    expect(Math.abs(w - h)).toBeLessThanOrEqual(1);
+    expect(w).toBeGreaterThanOrEqual(2 * r - 2);
+    expect(w).toBeLessThanOrEqual(2 * r + 1);
+  });
+
+  it('draws the sun as a round disc, with no rays', () => {
+    const sun = new Sun();
+    sun.resize(400, 400);
+    sun.setArc(0.5, true);
+    sun.target = 1;
+    sun.snap();
+    const { x, y, r } = sun.geometry();
+    const points = brightPixels((ctx) => sun.draw(ctx), x, y, 235);
+    const w = extent(points.map((p) => p.x));
+    const h = extent(points.map((p) => p.y));
+    expect(Math.abs(w - h)).toBeLessThanOrEqual(1);
+    expect(w).toBeGreaterThan(1.5 * r);
+    expect(w).toBeLessThan(2.6 * r);
+    // Every bright pixel is within a circle: nothing sticks out.
+    const radius = Math.max(...points.map((p) => Math.hypot(p.x, p.y)));
+    expect(radius).toBeLessThan(w / 2 + 1.5);
+  });
+
+  it('keeps the moon out of the sky while it is below the horizon', () => {
+    const engine = new SceneEngine(document.createElement('canvas').getContext('2d')!, DEFAULT_SCENE);
+    const down = moonView(new Date('2026-12-20T10:00Z'), 43.7, -79.4); // 5 AM in Toronto: set
+    engine.setParams({ ...DEFAULT_SCENE, isNight: true, theme: 'night', code: 0, moon: down });
+    engine.snap();
+    expect(engine.moon.visibility).toBe(0);
+    const up = moonView(new Date('2026-12-20T03:00Z'), 43.7, -79.4); // 10 PM: high in the sky
+    engine.setParams({ ...DEFAULT_SCENE, isNight: true, theme: 'night', code: 0, moon: up });
+    engine.snap();
+    expect(engine.moon.visibility).toBe(1);
   });
 });

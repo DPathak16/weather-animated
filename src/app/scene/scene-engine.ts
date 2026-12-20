@@ -5,7 +5,7 @@ import { GlassDrops } from './glass';
 import { Lightning } from './lightning';
 import { Rain, Snow } from './precipitation';
 import { DEFAULT_SCENE, cloudCover, precipitationLevel } from './scene-params';
-import { SceneParams, hex, mixRgb } from './scene-types';
+import { SceneParams, clamp, hex, mixRgb } from './scene-types';
 import { Palette, drawSky, horizonGlow, makeShade, mixPalette, skyPalette } from './sky';
 
 const OVERCAST_OR_FOG = [3, 45, 48];
@@ -188,12 +188,20 @@ export class SceneEngine {
   /** The sun, moon and stars move smoothly to match the new weather and time of day. */
   private setCelestial(p: SceneParams): void {
     const veiled = OVERCAST_OR_FOG.includes(p.code);
+    this.sun.mirrored = this.moon.mirrored = p.mirrored;
     this.sun.target = p.isNight ? 0 : p.code <= 1 ? 1 : p.code === 2 ? 0.85 : veiled ? 0.15 : 0;
     this.sun.warmth = horizonGlow(p.arc, 0.12);
     this.sun.setArc(p.arc);
-    this.moon.target = !p.isNight ? 0 : p.code <= 2 ? 1 : veiled ? 0.12 : 0;
-    this.moon.phase = p.moonPhase;
-    this.moon.setArc(p.arc);
+
+    // The real moon: only while it's above the horizon, fading in as it rises. By day only a
+    // fairly full moon shows, pale against the blue; behind thick cloud there's just a glimmer.
+    const m = p.moon;
+    const up = clamp((m.altitude + 1) / 4, 0, 1);
+    const throughCloud = p.code <= 2 ? 1 : veiled && p.isNight ? 0.12 : 0;
+    const byDay = 0.7 * clamp((m.fraction - 0.12) / 0.3, 0, 1);
+    this.moon.target = up * throughCloud * (p.isNight ? 1 : byDay);
+    this.moon.daylightTarget = p.isNight ? 0 : 1;
+    this.moon.setView(m);
     this.stars.target = !p.isNight ? 0 : p.code <= 1 ? 1 : p.code === 2 ? 0.6 : 0;
   }
 

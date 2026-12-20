@@ -1,3 +1,4 @@
+import type { MoonView } from '../core/moon';
 import type { WeatherTheme } from '../core/weather.models';
 
 /** Everything the animated background and the ambient sound need to know about the weather. */
@@ -8,10 +9,18 @@ export interface SceneParams {
   code: number;
   windKmh: number;
   tempC: number;
-  /** How far the sun (by day) or moon (by night) has moved across the sky: 0 rising, 1 setting. */
+  /**
+   * How far through its day (sunrise to sunset) or night (sunset to sunrise) the place is, 0 to 1.
+   * Places the sun, and colours the sky at dawn and dusk.
+   */
   arc: number;
-  /** Moon phase: 0 new, 0.5 full, back to 1. */
-  moonPhase: number;
+  /** The real moon at that place and time: its shape, tilt and place in the sky. */
+  moon: MoonView;
+  /**
+   * South of the equator: looking north at the sky, the sun and moon cross from right to left,
+   * so the scene is drawn that way round.
+   */
+  mirrored: boolean;
 }
 
 export type RGB = [number, number, number];

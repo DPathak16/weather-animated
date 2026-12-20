@@ -27,7 +27,10 @@ export function makeForecast(o: FixtureOptions = {}): ForecastResponse {
   const hourOf = (i: number) => i % 24;
 
   return {
+    latitude: 43.7,
+    longitude: -79.4,
     timezone: 'America/Toronto',
+    utc_offset_seconds: -18_000,
     current: {
       time,
       temperature_2m: tempC,
