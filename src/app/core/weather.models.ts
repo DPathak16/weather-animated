@@ -7,7 +7,19 @@ export type WeatherTheme =
   | 'fog'
   | 'night';
 
-export type Suggestion = { name: string; subtitle: string; lat: number; lon: number };
+/** One card in the "Next days" strip, ready for display. */
+export interface DayForecast {
+  /** "Today", then short weekday names such as "Sat". */
+  dayName: string;
+  /** Short date such as "Dec 20". */
+  date: string;
+  icon: string;
+  label: string;
+  hi: string;
+  lo: string;
+}
+
+export type Suggestion ={ name: string; subtitle: string; lat: number; lon: number };
 
 export interface GeoResult {
   results?: Array<{
@@ -27,6 +39,8 @@ export interface ForecastResponse {
     apparent_temperature: number;
     wind_speed_10m: number;
     weather_code: number;
+    /** 1 between local sunrise and sunset, 0 otherwise. */
+    is_day: number;
   };
   daily: {
     time: string[];

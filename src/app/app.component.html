@@ -94,13 +94,20 @@
       </div>
     </section>
 
-    <section *ngIf="forecast as f" class="forecast">
+    <section *ngIf="days.length" class="forecast">
       <h3>Next days</h3>
       <div class="grid">
-        <div class="day" *ngFor="let d of f.daily.time; let i = index">
-          <div class="date">{{ d }}</div>
-          <div>H: {{ dayHi(i) }}</div>
-          <div>L: {{ dayLo(i) }}</div>
+        <div class="day" *ngFor="let d of days">
+          <div class="day-head">
+            <span class="day-name">{{ d.dayName }}</span>
+            <span class="date">{{ d.date }}</span>
+          </div>
+          <div class="day-icon" aria-hidden="true">{{ d.icon }}</div>
+          <div class="day-cond">{{ d.label }}</div>
+          <div class="day-temps">
+            <span class="hi">H: {{ d.hi }}</span>
+            <span class="lo">L: {{ d.lo }}</span>
+          </div>
         </div>
       </div>
     </section>
