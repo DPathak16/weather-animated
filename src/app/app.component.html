@@ -722,6 +722,22 @@
         </section>
       }
 
+      <!-- ─── Rain radar ─────────────────────────────────────────────────── -->
+      @if (selectedPlace) {
+        @defer (on viewport) {
+          <app-radar
+            [lat]="selectedPlace.lat"
+            [lon]="selectedPlace.lon"
+            [name]="selectedPlace.name"
+            [offset]="f.utc_offset_seconds ?? 0"
+          />
+        } @placeholder {
+          <section class="glass min-h-[26rem] rounded-3xl p-5 sm:px-6" aria-label="Rain radar">
+            <p class="text-xs font-semibold uppercase tracking-wider text-white/60">Rain radar</p>
+          </section>
+        }
+      }
+
       <!-- ─── Compare ────────────────────────────────────────────────────── -->
       @if (selectedPlace) {
         <div class="animate-rise [animation-delay:580ms]">

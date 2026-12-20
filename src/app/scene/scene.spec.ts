@@ -411,17 +411,28 @@ describe('rainbows, northern lights, heat shimmer and hail', () => {
   });
 
   it('draws the northern lights on a clear night, green', () => {
-    const canvas = document.createElement('canvas');
-    const engine = engineOn(canvas);
     const night = { ...DEFAULT_SCENE, theme: 'night' as const, isNight: true, code: 0, arc: 0.5 };
-    engine.setParams(night);
-    engine.snap();
-    engine.render();
-    const green = (r: number, g: number, b: number) => g > r + 30 && g > b + 10;
-    expect(colourful(canvas, 0, 0, 400, 150, green)).toBeLessThan(20);
-    engine.setParams({ ...night, aurora: 1 });
-    run(engine, 6);
-    expect(colourful(canvas, 0, 0, 400, 150, green)).toBeGreaterThan(400);
+    // Several runs: the curtains start at a random point in their ripple.
+    for (let run = 0; run < 3; run++) {
+      const canvas = document.createElement('canvas');
+      const engine = engineOn(canvas);
+      engine.setParams(night);
+      engine.snap();
+      engine.render();
+      const ctx = canvas.getContext('2d')!;
+      const before = ctx.getImageData(0, 0, 400, 186).data;
+      engine.setParams({ ...night, aurora: 1 });
+      engine.snap();
+      engine.render();
+      const after = ctx.getImageData(0, 0, 400, 186).data;
+      let greener = 0;
+      for (let i = 0; i < after.length; i += 4) {
+        const dg = after[i + 1] - before[i + 1];
+        if (dg > 6 && dg > after[i] - before[i]) greener++;
+      }
+      // A good part of the upper sky turns green.
+      expect(greener).toBeGreaterThan(400 * 186 * 0.15);
+    }
   });
 
   it('makes the ground shimmer on a hot sunny day only', () => {

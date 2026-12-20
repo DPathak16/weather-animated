@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
 import { AppComponent, HOUR_COL, PLAY_MS_PER_HOUR, PLAY_WEEK_MS_PER_HOUR } from './app.component';
 import { SettingsService } from './core/settings.service';
@@ -35,6 +35,8 @@ describe('AppComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
+      // The radar map stays a placeholder unless a test opens it.
+      deferBlockBehavior: DeferBlockBehavior.Manual,
     }).compileComponents();
   });
 
@@ -449,6 +451,18 @@ describe('AppComponent', () => {
     alerts[0].querySelector('button')!.click();
     fixture.detectChanges();
     expect(el().querySelector('[aria-label="Weather warnings"]')!.textContent).toContain('Heavy snow tonight.');
+  });
+
+  it('keeps a place for the rain radar, which loads once you scroll to it', async () => {
+    create();
+    loadToronto(61, 1);
+    const blocks = await fixture.getDeferBlocks();
+    expect(blocks.length).toBe(1);
+    expect(el().querySelector('app-radar')).toBeNull();
+    expect(el().querySelector('section[aria-label="Rain radar"]')).not.toBeNull();
+    await blocks[0].render(DeferBlockState.Complete);
+    expect(el().querySelector('app-radar')).not.toBeNull();
+    expect(el().querySelector('[aria-label="Map of rain and snow around Toronto"]')).not.toBeNull();
   });
 
   it('shows no warnings section where there are none', () => {

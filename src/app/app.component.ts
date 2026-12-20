@@ -15,6 +15,7 @@ import { KpEntry, auroraStrength, kpAt } from './core/aurora';
 import { POPULAR_PLACES_LIST } from './core/places';
 import { drawShareCard } from './core/share-card';
 import { CompareComponent } from './features/compare.component';
+import { RadarComponent } from './features/radar.component';
 import { Insight, Sparkline, SunInfo, precipInsight, sparkline, sunInfo, tempColor } from './core/insights';
 import { SettingsService, samePlace } from './core/settings.service';
 import {
@@ -67,7 +68,7 @@ const placeKey = (p: Suggestion) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, WeatherSceneComponent, CompareComponent],
+  imports: [DecimalPipe, FormsModule, WeatherSceneComponent, CompareComponent, RadarComponent],
   templateUrl: './app.component.html',
 })
 export class AppComponent implements OnDestroy {
