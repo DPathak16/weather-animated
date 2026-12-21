@@ -39,10 +39,7 @@
             "styles": [
               "src/styles.css"
             ],
-            "scripts": [],
-            "allowedCommonJsDependencies": [
-              "leaflet"
-            ]
+            "scripts": []
           },
           "configurations": {
             "production": {

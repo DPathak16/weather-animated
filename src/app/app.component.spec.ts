@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
 import { AppComponent, HOUR_COL, PLAY_MS_PER_HOUR, PLAY_WEEK_MS_PER_HOUR } from './app.component';
 import { setLang } from './core/i18n';
@@ -11,9 +11,9 @@ import { FixtureOptions, makeAirQuality, makeForecast } from './testing/forecast
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
-/** Requests for extras (averages, warnings, space weather, radar) that most tests leave unanswered. */
+/** Requests for extras (averages, warnings, space weather) that most tests leave unanswered. */
 const isExtra = (url: string) =>
-  url.startsWith(ARCHIVE_URL) || /weather\.gov|weather\.gc\.ca|swpc\.noaa\.gov|rainviewer/.test(url);
+  url.startsWith(ARCHIVE_URL) || /weather\.gov|weather\.gc\.ca|swpc\.noaa\.gov/.test(url);
 const TORONTO = { name: 'Toronto', subtitle: 'Ontario, Canada', lat: 43.7, lon: -79.4 };
 const TOKYO = { name: 'Tokyo', subtitle: 'Japan', lat: 35.69, lon: 139.69 };
 const KEYS = ['wa.units', 'wa.recents', 'wa.favorites', 'wa.sound', 'wa.lang'];
@@ -36,8 +36,6 @@ describe('AppComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
-      // The radar map stays a placeholder unless a test opens it.
-      deferBlockBehavior: DeferBlockBehavior.Manual,
     }).compileComponents();
   });
 
@@ -453,18 +451,6 @@ describe('AppComponent', () => {
     alerts[0].querySelector('button')!.click();
     fixture.detectChanges();
     expect(el().querySelector('[aria-label="Weather warnings"]')!.textContent).toContain('Heavy snow tonight.');
-  });
-
-  it('keeps a place for the rain radar, which loads once you scroll to it', async () => {
-    create();
-    loadToronto(61, 1);
-    const blocks = await fixture.getDeferBlocks();
-    expect(blocks.length).toBe(1);
-    expect(el().querySelector('app-radar')).toBeNull();
-    expect(el().querySelector('section[aria-label="Rain radar"]')).not.toBeNull();
-    await blocks[0].render(DeferBlockState.Complete);
-    expect(el().querySelector('app-radar')).not.toBeNull();
-    expect(el().querySelector('[aria-label="Map of rain and snow around Toronto"]')).not.toBeNull();
   });
 
   it('asks only Canada’s service for a Canadian city found by search', () => {

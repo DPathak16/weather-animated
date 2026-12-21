@@ -40,7 +40,7 @@ module.exports = function (config) {
         flags: ['--no-sandbox'],
       },
     },
-    // Leaflet's map chunk loads during the radar tests; give a slow runner time.
+    // Give a slow CI runner time.
     browserNoActivityTimeout: 60000,
     restartOnFileChange: true
   });

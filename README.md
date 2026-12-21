@@ -25,7 +25,6 @@ The weather for any city, on an animated sky that matches it: rain when it's rai
 - **What to wear** and **good day for** running, cycling, the beach or stargazing.
 - **Air quality:** the US Air Quality Index on a colour scale with what it means for you, fine dust (PM2.5, PM10), ozone and NO₂, a warning if the air gets worse later in the day, and pollen levels where there's a pollen forecast (Europe).
 - **°C / °F toggle** that switches temperatures, wind speed and distances.
-- **Rain radar:** an animated map of rain and snow over the last two hours, around the city you picked.
 - **Compare two cities** side by side: now, today, rain, wind, air, sunset and the time difference.
 - **Share** a picture of the current sky and forecast, and the **temperature in the browser tab** ("2° Toronto").
 - **Refreshes itself** every 15 minutes while the page is open.
@@ -49,7 +48,6 @@ The weather for any city, on an animated sky that matches it: rain when it's rai
 - [Tailwind CSS 4](https://tailwindcss.com) for the layout and the frosted-glass look
 - [Meteocons](https://github.com/basmilius/weather-icons) animated weather icons (MIT)
 - [SunCalc](https://github.com/mourner/suncalc) for the moon's phase, tilt and position (BSD-2-Clause)
-- [Leaflet](https://leafletjs.com) for the radar map (BSD-2-Clause), loaded only when you scroll to it
 - Angular's service worker for installing and offline use
 - Canvas 2D for the animated sky and the Web Audio API for sound
 - Deployed on [Vercel](https://vercel.com)
@@ -59,8 +57,6 @@ The weather for any city, on an animated sky that matches it: rain when it's rai
 All free, with no API keys.
 
 - [Open-Meteo](https://open-meteo.com): forecast, air quality, city search, and the 10-year history behind "compared with normal" (CC BY 4.0)
-- [RainViewer](https://www.rainviewer.com/api.html): radar images. Its free tier stops at zoom level 7, so the map doesn't zoom in further.
-- [OpenStreetMap](https://www.openstreetmap.org/copyright): the map under the radar, darkened. Its tile servers are for light use with credit, which this app gives on the map.
 - [National Weather Service](https://www.weather.gov/documentation/services-web-api) (US) and [Environment Canada](https://api.weather.gc.ca/) (Canada): weather warnings. Other countries have no warnings in the app yet.
 - [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/): the geomagnetic (Kp) forecast for the northern lights
 
@@ -106,7 +102,6 @@ src/
   styles.css                       Tailwind, the frosted-glass panels and the snow on top of them
   app/
     app.component.*                The page: search, current weather, hourly, 7 days, details, full-screen sky
-    features/radar.component.ts    The rain radar map (Leaflet, loaded on demand)
     features/compare.component.ts  Compare two cities
     core/weather.service.ts        Forecast, city search, air quality, history, warnings and Kp calls
     core/weather.models.ts         API response and view types
@@ -117,7 +112,7 @@ src/
     core/almanac.ts                Moon panel, golden and blue hours
     core/moon.ts                   The real moon from a place and time; the clear-night moon and stars icons
     core/aurora.ts                 Geomagnetic latitude and Kp → northern lights strength
-    core/alerts.ts, radar.ts       Weather warnings; radar frames and tiles
+    core/alerts.ts                 Weather warnings from the US and Canadian services
     core/air-quality.ts            AQI bands and advice, pollen levels, the air quality panel
     core/share-card.ts             The picture made by Share
     core/i18n.ts, i18n/*.ts        Languages: t(), the tr pipe, dates and times; the Spanish, French and Hindi texts
@@ -132,4 +127,4 @@ src/
     scene/ambient-sound.service.ts The generated weather sounds
 ```
 
-Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Radar by [RainViewer](https://www.rainviewer.com). Map © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
