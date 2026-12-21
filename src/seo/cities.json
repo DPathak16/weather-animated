@@ -1,0 +1,1788 @@
+[
+ {
+  "slug": "toronto",
+  "name": "Toronto",
+  "admin1": "Ontario",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 43.6533,
+  "lon": -79.3839,
+  "id": 6167865
+ },
+ {
+  "slug": "montreal",
+  "name": "Montreal",
+  "admin1": "Quebec",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 45.5088,
+  "lon": -73.5878,
+  "id": 6077243
+ },
+ {
+  "slug": "vancouver",
+  "name": "Vancouver",
+  "admin1": "British Columbia",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 49.2497,
+  "lon": -123.1193,
+  "id": 6173331
+ },
+ {
+  "slug": "calgary",
+  "name": "Calgary",
+  "admin1": "Alberta",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 51.0501,
+  "lon": -114.0853,
+  "id": 5913490
+ },
+ {
+  "slug": "edmonton",
+  "name": "Edmonton",
+  "admin1": "Alberta",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 53.5501,
+  "lon": -113.4687,
+  "id": 5946768
+ },
+ {
+  "slug": "ottawa",
+  "name": "Ottawa",
+  "admin1": "Ontario",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 45.4112,
+  "lon": -75.6981,
+  "id": 6094817
+ },
+ {
+  "slug": "winnipeg",
+  "name": "Winnipeg",
+  "admin1": "Manitoba",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 49.8844,
+  "lon": -97.147,
+  "id": 6183235
+ },
+ {
+  "slug": "quebec-city",
+  "name": "Québec",
+  "admin1": "Quebec",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 46.8123,
+  "lon": -71.2145,
+  "id": 6325494
+ },
+ {
+  "slug": "hamilton",
+  "name": "Hamilton",
+  "admin1": "Ontario",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 43.2501,
+  "lon": -79.8496,
+  "id": 5969782
+ },
+ {
+  "slug": "kitchener",
+  "name": "Kitchener",
+  "admin1": "Ontario",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 43.4254,
+  "lon": -80.5112,
+  "id": 5992996
+ },
+ {
+  "slug": "waterloo",
+  "name": "Waterloo",
+  "admin1": "Ontario",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 43.4668,
+  "lon": -80.5164,
+  "id": 6176823
+ },
+ {
+  "slug": "london-ontario",
+  "name": "London",
+  "admin1": "Ontario",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 42.9834,
+  "lon": -81.233,
+  "id": 6058560
+ },
+ {
+  "slug": "halifax",
+  "name": "Halifax",
+  "admin1": "Nova Scotia",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 44.6427,
+  "lon": -63.5769,
+  "id": 6324729
+ },
+ {
+  "slug": "victoria-bc",
+  "name": "Victoria",
+  "admin1": "British Columbia",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 48.4359,
+  "lon": -123.3515,
+  "id": 6174041
+ },
+ {
+  "slug": "mississauga",
+  "name": "Mississauga",
+  "admin1": "Ontario",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 43.5789,
+  "lon": -79.6583,
+  "id": 6075357
+ },
+ {
+  "slug": "saskatoon",
+  "name": "Saskatoon",
+  "admin1": "Saskatchewan",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 52.1324,
+  "lon": -106.6689,
+  "id": 6141256
+ },
+ {
+  "slug": "regina",
+  "name": "Regina",
+  "admin1": "Saskatchewan",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 50.4501,
+  "lon": -104.6178,
+  "id": 6119109
+ },
+ {
+  "slug": "st-johns",
+  "name": "St. John's",
+  "admin1": "Newfoundland and Labrador",
+  "country": "Canada",
+  "cc": "CA",
+  "lat": 47.5649,
+  "lon": -52.7093,
+  "id": 6324733
+ },
+ {
+  "slug": "new-york",
+  "name": "New York",
+  "country": "United States",
+  "cc": "US",
+  "lat": 40.7143,
+  "lon": -74.006,
+  "id": 5128581
+ },
+ {
+  "slug": "los-angeles",
+  "name": "Los Angeles",
+  "admin1": "California",
+  "country": "United States",
+  "cc": "US",
+  "lat": 34.0522,
+  "lon": -118.2437,
+  "id": 5368361
+ },
+ {
+  "slug": "chicago",
+  "name": "Chicago",
+  "admin1": "Illinois",
+  "country": "United States",
+  "cc": "US",
+  "lat": 41.85,
+  "lon": -87.65,
+  "id": 4887398
+ },
+ {
+  "slug": "houston",
+  "name": "Houston",
+  "admin1": "Texas",
+  "country": "United States",
+  "cc": "US",
+  "lat": 29.7633,
+  "lon": -95.3633,
+  "id": 4699066
+ },
+ {
+  "slug": "phoenix",
+  "name": "Phoenix",
+  "admin1": "Arizona",
+  "country": "United States",
+  "cc": "US",
+  "lat": 33.4484,
+  "lon": -112.074,
+  "id": 5308655
+ },
+ {
+  "slug": "philadelphia",
+  "name": "Philadelphia",
+  "admin1": "Pennsylvania",
+  "country": "United States",
+  "cc": "US",
+  "lat": 39.9524,
+  "lon": -75.1636,
+  "id": 4560349
+ },
+ {
+  "slug": "san-antonio",
+  "name": "San Antonio",
+  "admin1": "Texas",
+  "country": "United States",
+  "cc": "US",
+  "lat": 29.4241,
+  "lon": -98.4936,
+  "id": 4726206
+ },
+ {
+  "slug": "san-diego",
+  "name": "San Diego",
+  "admin1": "California",
+  "country": "United States",
+  "cc": "US",
+  "lat": 32.7157,
+  "lon": -117.1647,
+  "id": 5391811
+ },
+ {
+  "slug": "dallas",
+  "name": "Dallas",
+  "admin1": "Texas",
+  "country": "United States",
+  "cc": "US",
+  "lat": 32.7831,
+  "lon": -96.8067,
+  "id": 4684888
+ },
+ {
+  "slug": "san-francisco",
+  "name": "San Francisco",
+  "admin1": "California",
+  "country": "United States",
+  "cc": "US",
+  "lat": 37.7749,
+  "lon": -122.4194,
+  "id": 5391959
+ },
+ {
+  "slug": "seattle",
+  "name": "Seattle",
+  "admin1": "Washington",
+  "country": "United States",
+  "cc": "US",
+  "lat": 47.6062,
+  "lon": -122.3321,
+  "id": 5809844
+ },
+ {
+  "slug": "boston",
+  "name": "Boston",
+  "admin1": "Massachusetts",
+  "country": "United States",
+  "cc": "US",
+  "lat": 42.3584,
+  "lon": -71.0598,
+  "id": 4930956
+ },
+ {
+  "slug": "miami",
+  "name": "Miami",
+  "admin1": "Florida",
+  "country": "United States",
+  "cc": "US",
+  "lat": 25.7743,
+  "lon": -80.1937,
+  "id": 4164138
+ },
+ {
+  "slug": "atlanta",
+  "name": "Atlanta",
+  "admin1": "Georgia",
+  "country": "United States",
+  "cc": "US",
+  "lat": 33.749,
+  "lon": -84.388,
+  "id": 4180439
+ },
+ {
+  "slug": "denver",
+  "name": "Denver",
+  "admin1": "Colorado",
+  "country": "United States",
+  "cc": "US",
+  "lat": 39.7392,
+  "lon": -104.9847,
+  "id": 5419384
+ },
+ {
+  "slug": "las-vegas",
+  "name": "Las Vegas",
+  "admin1": "Nevada",
+  "country": "United States",
+  "cc": "US",
+  "lat": 36.175,
+  "lon": -115.1372,
+  "id": 5506956
+ },
+ {
+  "slug": "washington-dc",
+  "name": "Washington D.C.",
+  "admin1": "District of Columbia",
+  "country": "United States",
+  "cc": "US",
+  "lat": 38.8951,
+  "lon": -77.0364,
+  "id": 4140963
+ },
+ {
+  "slug": "austin",
+  "name": "Austin",
+  "admin1": "Texas",
+  "country": "United States",
+  "cc": "US",
+  "lat": 30.2672,
+  "lon": -97.7431,
+  "id": 4671654
+ },
+ {
+  "slug": "nashville",
+  "name": "Nashville",
+  "admin1": "Tennessee",
+  "country": "United States",
+  "cc": "US",
+  "lat": 36.1659,
+  "lon": -86.7844,
+  "id": 4644585
+ },
+ {
+  "slug": "portland",
+  "name": "Portland",
+  "admin1": "Oregon",
+  "country": "United States",
+  "cc": "US",
+  "lat": 45.5234,
+  "lon": -122.6762,
+  "id": 5746545
+ },
+ {
+  "slug": "orlando",
+  "name": "Orlando",
+  "admin1": "Florida",
+  "country": "United States",
+  "cc": "US",
+  "lat": 28.5383,
+  "lon": -81.3792,
+  "id": 4167147
+ },
+ {
+  "slug": "minneapolis",
+  "name": "Minneapolis",
+  "admin1": "Minnesota",
+  "country": "United States",
+  "cc": "US",
+  "lat": 44.98,
+  "lon": -93.2638,
+  "id": 5037649
+ },
+ {
+  "slug": "detroit",
+  "name": "Detroit",
+  "admin1": "Michigan",
+  "country": "United States",
+  "cc": "US",
+  "lat": 42.3314,
+  "lon": -83.0457,
+  "id": 4990729
+ },
+ {
+  "slug": "new-orleans",
+  "name": "New Orleans",
+  "admin1": "Louisiana",
+  "country": "United States",
+  "cc": "US",
+  "lat": 29.9547,
+  "lon": -90.0751,
+  "id": 4335045
+ },
+ {
+  "slug": "honolulu",
+  "name": "Honolulu",
+  "admin1": "Hawaii",
+  "country": "United States",
+  "cc": "US",
+  "lat": 21.3069,
+  "lon": -157.8583,
+  "id": 5856195
+ },
+ {
+  "slug": "salt-lake-city",
+  "name": "Salt Lake City",
+  "admin1": "Utah",
+  "country": "United States",
+  "cc": "US",
+  "lat": 40.7608,
+  "lon": -111.891,
+  "id": 5780993
+ },
+ {
+  "slug": "charlotte",
+  "name": "Charlotte",
+  "admin1": "North Carolina",
+  "country": "United States",
+  "cc": "US",
+  "lat": 35.2271,
+  "lon": -80.8431,
+  "id": 4460243
+ },
+ {
+  "slug": "anchorage",
+  "name": "Anchorage",
+  "admin1": "Alaska",
+  "country": "United States",
+  "cc": "US",
+  "lat": 61.2181,
+  "lon": -149.9003,
+  "id": 5879400
+ },
+ {
+  "slug": "mexico-city",
+  "name": "Mexico City",
+  "country": "Mexico",
+  "cc": "MX",
+  "lat": 19.4285,
+  "lon": -99.1277,
+  "id": 3530597
+ },
+ {
+  "slug": "guadalajara",
+  "name": "Guadalajara",
+  "admin1": "Jalisco",
+  "country": "Mexico",
+  "cc": "MX",
+  "lat": 20.6774,
+  "lon": -103.3475,
+  "id": 4005539
+ },
+ {
+  "slug": "monterrey",
+  "name": "Monterrey",
+  "admin1": "Nuevo León",
+  "country": "Mexico",
+  "cc": "MX",
+  "lat": 25.6843,
+  "lon": -100.3172,
+  "id": 3995465
+ },
+ {
+  "slug": "cancun",
+  "name": "Cancún",
+  "admin1": "Quintana Roo",
+  "country": "Mexico",
+  "cc": "MX",
+  "lat": 21.1743,
+  "lon": -86.8466,
+  "id": 3531673
+ },
+ {
+  "slug": "bogota",
+  "name": "Bogotá",
+  "admin1": "Bogota D.C.",
+  "country": "Colombia",
+  "cc": "CO",
+  "lat": 4.6097,
+  "lon": -74.0817,
+  "id": 3688689
+ },
+ {
+  "slug": "medellin",
+  "name": "Medellín",
+  "admin1": "Antioquia",
+  "country": "Colombia",
+  "cc": "CO",
+  "lat": 6.245,
+  "lon": -75.5715,
+  "id": 3674962
+ },
+ {
+  "slug": "lima",
+  "name": "Lima",
+  "admin1": "Lima Province",
+  "country": "Peru",
+  "cc": "PE",
+  "lat": -12.0432,
+  "lon": -77.0282,
+  "id": 3936456
+ },
+ {
+  "slug": "santiago",
+  "name": "Santiago",
+  "admin1": "Santiago Metropolitan",
+  "country": "Chile",
+  "cc": "CL",
+  "lat": -33.4569,
+  "lon": -70.6483,
+  "id": 3871336
+ },
+ {
+  "slug": "buenos-aires",
+  "name": "Buenos Aires",
+  "admin1": "Buenos Aires F.D.",
+  "country": "Argentina",
+  "cc": "AR",
+  "lat": -34.6131,
+  "lon": -58.3772,
+  "id": 3435910
+ },
+ {
+  "slug": "sao-paulo",
+  "name": "São Paulo",
+  "country": "Brazil",
+  "cc": "BR",
+  "lat": -23.5475,
+  "lon": -46.6361,
+  "id": 3448439
+ },
+ {
+  "slug": "rio-de-janeiro",
+  "name": "Rio de Janeiro",
+  "country": "Brazil",
+  "cc": "BR",
+  "lat": -22.9064,
+  "lon": -43.1822,
+  "id": 3451190
+ },
+ {
+  "slug": "havana",
+  "name": "Havana",
+  "country": "Cuba",
+  "cc": "CU",
+  "lat": 23.133,
+  "lon": -82.383,
+  "id": 3553478
+ },
+ {
+  "slug": "quito",
+  "name": "Quito",
+  "admin1": "Pichincha",
+  "country": "Ecuador",
+  "cc": "EC",
+  "lat": -0.2298,
+  "lon": -78.5249,
+  "id": 3652462
+ },
+ {
+  "slug": "montevideo",
+  "name": "Montevideo",
+  "admin1": "Montevideo Department",
+  "country": "Uruguay",
+  "cc": "UY",
+  "lat": -34.9033,
+  "lon": -56.1882,
+  "id": 3441575
+ },
+ {
+  "slug": "panama-city",
+  "name": "Panama City",
+  "admin1": "Provincia de Panamá",
+  "country": "Panama",
+  "cc": "PA",
+  "lat": 8.9936,
+  "lon": -79.5197,
+  "id": 3703443
+ },
+ {
+  "slug": "san-juan",
+  "name": "San Juan",
+  "cc": "PR",
+  "lat": 18.4663,
+  "lon": -66.1057,
+  "id": 4568127
+ },
+ {
+  "slug": "santo-domingo",
+  "name": "Santo Domingo",
+  "admin1": "Nacional",
+  "country": "Dominican Republic",
+  "cc": "DO",
+  "lat": 18.4719,
+  "lon": -69.8923,
+  "id": 3492908
+ },
+ {
+  "slug": "london",
+  "name": "London",
+  "admin1": "England",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 51.5085,
+  "lon": -0.1257,
+  "id": 2643743
+ },
+ {
+  "slug": "manchester",
+  "name": "Manchester",
+  "admin1": "England",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 53.481,
+  "lon": -2.2374,
+  "id": 2643123
+ },
+ {
+  "slug": "birmingham",
+  "name": "Birmingham",
+  "admin1": "England",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 52.4814,
+  "lon": -1.8998,
+  "id": 2655603
+ },
+ {
+  "slug": "edinburgh",
+  "name": "Edinburgh",
+  "admin1": "Scotland",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 55.9521,
+  "lon": -3.1965,
+  "id": 2650225
+ },
+ {
+  "slug": "glasgow",
+  "name": "Glasgow",
+  "admin1": "Scotland",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 55.8652,
+  "lon": -4.2576,
+  "id": 2648579
+ },
+ {
+  "slug": "liverpool",
+  "name": "Liverpool",
+  "admin1": "England",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 53.4106,
+  "lon": -2.9779,
+  "id": 2644210
+ },
+ {
+  "slug": "bristol",
+  "name": "Bristol",
+  "admin1": "England",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 51.4552,
+  "lon": -2.5966,
+  "id": 2654675
+ },
+ {
+  "slug": "leeds",
+  "name": "Leeds",
+  "admin1": "England",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 53.7965,
+  "lon": -1.5478,
+  "id": 2644688
+ },
+ {
+  "slug": "cardiff",
+  "name": "Cardiff",
+  "admin1": "Wales",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 51.48,
+  "lon": -3.18,
+  "id": 2653822
+ },
+ {
+  "slug": "belfast",
+  "name": "Belfast",
+  "admin1": "Northern Ireland",
+  "country": "United Kingdom",
+  "cc": "GB",
+  "lat": 54.5968,
+  "lon": -5.9254,
+  "id": 2655984
+ },
+ {
+  "slug": "dublin",
+  "name": "Dublin",
+  "admin1": "Leinster",
+  "country": "Ireland",
+  "cc": "IE",
+  "lat": 53.3331,
+  "lon": -6.2489,
+  "id": 2964574
+ },
+ {
+  "slug": "paris",
+  "name": "Paris",
+  "admin1": "Île-de-France Region",
+  "country": "France",
+  "cc": "FR",
+  "lat": 48.8534,
+  "lon": 2.3488,
+  "id": 2988507
+ },
+ {
+  "slug": "lyon",
+  "name": "Lyon",
+  "admin1": "Auvergne-Rhône-Alpes",
+  "country": "France",
+  "cc": "FR",
+  "lat": 45.7491,
+  "lon": 4.8479,
+  "id": 2996944
+ },
+ {
+  "slug": "marseille",
+  "name": "Marseille",
+  "admin1": "Provence-Alpes-Côte d'Azur",
+  "country": "France",
+  "cc": "FR",
+  "lat": 43.297,
+  "lon": 5.3811,
+  "id": 2995469
+ },
+ {
+  "slug": "nice",
+  "name": "Nice",
+  "admin1": "Provence-Alpes-Côte d'Azur",
+  "country": "France",
+  "cc": "FR",
+  "lat": 43.7031,
+  "lon": 7.2661,
+  "id": 2990440
+ },
+ {
+  "slug": "toulouse",
+  "name": "Toulouse",
+  "admin1": "Occitanie",
+  "country": "France",
+  "cc": "FR",
+  "lat": 43.6043,
+  "lon": 1.4437,
+  "id": 2972315
+ },
+ {
+  "slug": "bordeaux",
+  "name": "Bordeaux",
+  "admin1": "New Aquitaine",
+  "country": "France",
+  "cc": "FR",
+  "lat": 44.8412,
+  "lon": -0.5805,
+  "id": 3031582
+ },
+ {
+  "slug": "madrid",
+  "name": "Madrid",
+  "country": "Spain",
+  "cc": "ES",
+  "lat": 40.4165,
+  "lon": -3.7026,
+  "id": 3117735
+ },
+ {
+  "slug": "barcelona",
+  "name": "Barcelona",
+  "admin1": "Catalonia",
+  "country": "Spain",
+  "cc": "ES",
+  "lat": 41.3888,
+  "lon": 2.159,
+  "id": 3128760
+ },
+ {
+  "slug": "valencia",
+  "name": "Valencia",
+  "country": "Spain",
+  "cc": "ES",
+  "lat": 39.4739,
+  "lon": -0.3797,
+  "id": 2509954
+ },
+ {
+  "slug": "seville",
+  "name": "Seville",
+  "admin1": "Andalusia",
+  "country": "Spain",
+  "cc": "ES",
+  "lat": 37.3828,
+  "lon": -5.9732,
+  "id": 2510911
+ },
+ {
+  "slug": "malaga",
+  "name": "Málaga",
+  "admin1": "Andalusia",
+  "country": "Spain",
+  "cc": "ES",
+  "lat": 36.7202,
+  "lon": -4.4203,
+  "id": 2514256
+ },
+ {
+  "slug": "lisbon",
+  "name": "Lisbon",
+  "admin1": "Lisbon District",
+  "country": "Portugal",
+  "cc": "PT",
+  "lat": 38.7251,
+  "lon": -9.1498,
+  "id": 2267057
+ },
+ {
+  "slug": "porto",
+  "name": "Porto",
+  "admin1": "Porto District",
+  "country": "Portugal",
+  "cc": "PT",
+  "lat": 41.1485,
+  "lon": -8.611,
+  "id": 2735943
+ },
+ {
+  "slug": "rome",
+  "name": "Rome",
+  "admin1": "Lazio",
+  "country": "Italy",
+  "cc": "IT",
+  "lat": 41.8919,
+  "lon": 12.5113,
+  "id": 3169070
+ },
+ {
+  "slug": "milan",
+  "name": "Milan",
+  "admin1": "Lombardy",
+  "country": "Italy",
+  "cc": "IT",
+  "lat": 45.4643,
+  "lon": 9.1895,
+  "id": 3173435
+ },
+ {
+  "slug": "naples",
+  "name": "Naples",
+  "admin1": "Campania",
+  "country": "Italy",
+  "cc": "IT",
+  "lat": 40.8522,
+  "lon": 14.2681,
+  "id": 3172394
+ },
+ {
+  "slug": "florence",
+  "name": "Florence",
+  "admin1": "Tuscany",
+  "country": "Italy",
+  "cc": "IT",
+  "lat": 43.7793,
+  "lon": 11.2463,
+  "id": 3176959
+ },
+ {
+  "slug": "venice",
+  "name": "Venice",
+  "admin1": "Veneto",
+  "country": "Italy",
+  "cc": "IT",
+  "lat": 45.4371,
+  "lon": 12.3326,
+  "id": 3164603
+ },
+ {
+  "slug": "berlin",
+  "name": "Berlin",
+  "admin1": "State of Berlin",
+  "country": "Germany",
+  "cc": "DE",
+  "lat": 52.5244,
+  "lon": 13.4105,
+  "id": 2950159
+ },
+ {
+  "slug": "munich",
+  "name": "Munich",
+  "admin1": "Bavaria",
+  "country": "Germany",
+  "cc": "DE",
+  "lat": 48.1374,
+  "lon": 11.5755,
+  "id": 2867714
+ },
+ {
+  "slug": "hamburg",
+  "name": "Hamburg",
+  "admin1": "Free and Hanseatic City of Hamburg",
+  "country": "Germany",
+  "cc": "DE",
+  "lat": 53.5507,
+  "lon": 9.993,
+  "id": 2911298
+ },
+ {
+  "slug": "frankfurt",
+  "name": "Frankfurt am Main",
+  "admin1": "Hesse",
+  "country": "Germany",
+  "cc": "DE",
+  "lat": 50.1155,
+  "lon": 8.6842,
+  "id": 2925533
+ },
+ {
+  "slug": "cologne",
+  "name": "Cologne",
+  "admin1": "North Rhine-Westphalia",
+  "country": "Germany",
+  "cc": "DE",
+  "lat": 50.9333,
+  "lon": 6.95,
+  "id": 2886242
+ },
+ {
+  "slug": "amsterdam",
+  "name": "Amsterdam",
+  "admin1": "North Holland",
+  "country": "The Netherlands",
+  "cc": "NL",
+  "lat": 52.374,
+  "lon": 4.8897,
+  "id": 2759794
+ },
+ {
+  "slug": "brussels",
+  "name": "Brussels",
+  "admin1": "Brussels Capital",
+  "country": "Belgium",
+  "cc": "BE",
+  "lat": 50.8505,
+  "lon": 4.3488,
+  "id": 2800866
+ },
+ {
+  "slug": "vienna",
+  "name": "Vienna",
+  "admin1": "State of Vienna",
+  "country": "Austria",
+  "cc": "AT",
+  "lat": 48.2085,
+  "lon": 16.3721,
+  "id": 2761369
+ },
+ {
+  "slug": "zurich",
+  "name": "Zurich",
+  "admin1": "Canton of Zurich",
+  "country": "Switzerland",
+  "cc": "CH",
+  "lat": 47.3667,
+  "lon": 8.55,
+  "id": 2657896
+ },
+ {
+  "slug": "geneva",
+  "name": "Geneva",
+  "admin1": "Canton of Geneva",
+  "country": "Switzerland",
+  "cc": "CH",
+  "lat": 46.2022,
+  "lon": 6.1457,
+  "id": 2660646
+ },
+ {
+  "slug": "prague",
+  "name": "Prague",
+  "country": "Czechia",
+  "cc": "CZ",
+  "lat": 50.088,
+  "lon": 14.4208,
+  "id": 3067696
+ },
+ {
+  "slug": "budapest",
+  "name": "Budapest",
+  "country": "Hungary",
+  "cc": "HU",
+  "lat": 47.4984,
+  "lon": 19.0405,
+  "id": 3054643
+ },
+ {
+  "slug": "warsaw",
+  "name": "Warsaw",
+  "admin1": "Mazovia",
+  "country": "Poland",
+  "cc": "PL",
+  "lat": 52.2298,
+  "lon": 21.0118,
+  "id": 756135
+ },
+ {
+  "slug": "krakow",
+  "name": "Krakow",
+  "admin1": "Lesser Poland",
+  "country": "Poland",
+  "cc": "PL",
+  "lat": 50.0614,
+  "lon": 19.9366,
+  "id": 3094802
+ },
+ {
+  "slug": "copenhagen",
+  "name": "Copenhagen",
+  "admin1": "Capital Region",
+  "country": "Denmark",
+  "cc": "DK",
+  "lat": 55.6759,
+  "lon": 12.5655,
+  "id": 2618425
+ },
+ {
+  "slug": "stockholm",
+  "name": "Stockholm",
+  "admin1": "Stockholm County",
+  "country": "Sweden",
+  "cc": "SE",
+  "lat": 59.3294,
+  "lon": 18.0687,
+  "id": 2673730
+ },
+ {
+  "slug": "oslo",
+  "name": "Oslo",
+  "country": "Norway",
+  "cc": "NO",
+  "lat": 59.9127,
+  "lon": 10.7461,
+  "id": 3143244
+ },
+ {
+  "slug": "helsinki",
+  "name": "Helsinki",
+  "admin1": "Uusimaa",
+  "country": "Finland",
+  "cc": "FI",
+  "lat": 60.1695,
+  "lon": 24.9355,
+  "id": 658225
+ },
+ {
+  "slug": "reykjavik",
+  "name": "Reykjavik",
+  "admin1": "Capital Region",
+  "country": "Iceland",
+  "cc": "IS",
+  "lat": 64.1355,
+  "lon": -21.8954,
+  "id": 3413829
+ },
+ {
+  "slug": "athens",
+  "name": "Athens",
+  "admin1": "Attica",
+  "country": "Greece",
+  "cc": "GR",
+  "lat": 37.9838,
+  "lon": 23.7278,
+  "id": 264371
+ },
+ {
+  "slug": "istanbul",
+  "name": "Istanbul",
+  "country": "Republic of Türkiye",
+  "cc": "TR",
+  "lat": 41.0138,
+  "lon": 28.9497,
+  "id": 745044
+ },
+ {
+  "slug": "kyiv",
+  "name": "Kyiv",
+  "admin1": "Kyiv City",
+  "country": "Ukraine",
+  "cc": "UA",
+  "lat": 50.4547,
+  "lon": 30.5238,
+  "id": 703448
+ },
+ {
+  "slug": "bucharest",
+  "name": "Bucharest",
+  "country": "Romania",
+  "cc": "RO",
+  "lat": 44.4323,
+  "lon": 26.1063,
+  "id": 683506
+ },
+ {
+  "slug": "moscow",
+  "name": "Moscow",
+  "country": "Russia",
+  "cc": "RU",
+  "lat": 55.752,
+  "lon": 37.6178,
+  "id": 524901
+ },
+ {
+  "slug": "mumbai",
+  "name": "Mumbai",
+  "admin1": "Maharashtra",
+  "country": "India",
+  "cc": "IN",
+  "lat": 19.0728,
+  "lon": 72.8826,
+  "id": 1275339
+ },
+ {
+  "slug": "delhi",
+  "name": "Delhi",
+  "admin1": "National Capital Territory of Delhi",
+  "country": "India",
+  "cc": "IN",
+  "lat": 28.652,
+  "lon": 77.2315,
+  "id": 1273294
+ },
+ {
+  "slug": "bengaluru",
+  "name": "Bengaluru",
+  "admin1": "Karnataka",
+  "country": "India",
+  "cc": "IN",
+  "lat": 12.9719,
+  "lon": 77.5937,
+  "id": 1277333
+ },
+ {
+  "slug": "hyderabad",
+  "name": "Hyderabad",
+  "admin1": "Telangana",
+  "country": "India",
+  "cc": "IN",
+  "lat": 17.384,
+  "lon": 78.4564,
+  "id": 1269843
+ },
+ {
+  "slug": "chennai",
+  "name": "Chennai",
+  "admin1": "Tamil Nadu",
+  "country": "India",
+  "cc": "IN",
+  "lat": 13.0878,
+  "lon": 80.2785,
+  "id": 1264527
+ },
+ {
+  "slug": "kolkata",
+  "name": "Kolkata",
+  "admin1": "West Bengal",
+  "country": "India",
+  "cc": "IN",
+  "lat": 22.5626,
+  "lon": 88.363,
+  "id": 1275004
+ },
+ {
+  "slug": "pune",
+  "name": "Pune",
+  "admin1": "Maharashtra",
+  "country": "India",
+  "cc": "IN",
+  "lat": 18.5196,
+  "lon": 73.8554,
+  "id": 1259229
+ },
+ {
+  "slug": "ahmedabad",
+  "name": "Ahmedabad",
+  "admin1": "Gujarat",
+  "country": "India",
+  "cc": "IN",
+  "lat": 23.0258,
+  "lon": 72.5873,
+  "id": 1279233
+ },
+ {
+  "slug": "jaipur",
+  "name": "Jaipur",
+  "admin1": "Rajasthan",
+  "country": "India",
+  "cc": "IN",
+  "lat": 26.9196,
+  "lon": 75.7878,
+  "id": 1269515
+ },
+ {
+  "slug": "lucknow",
+  "name": "Lucknow",
+  "admin1": "Uttar Pradesh",
+  "country": "India",
+  "cc": "IN",
+  "lat": 26.8393,
+  "lon": 80.9231,
+  "id": 1264733
+ },
+ {
+  "slug": "surat",
+  "name": "Surat",
+  "admin1": "Gujarat",
+  "country": "India",
+  "cc": "IN",
+  "lat": 21.1959,
+  "lon": 72.8302,
+  "id": 1255364
+ },
+ {
+  "slug": "chandigarh",
+  "name": "Chandigarh",
+  "country": "India",
+  "cc": "IN",
+  "lat": 30.7363,
+  "lon": 76.7884,
+  "id": 1274746
+ },
+ {
+  "slug": "kochi",
+  "name": "Kochi",
+  "admin1": "Kerala",
+  "country": "India",
+  "cc": "IN",
+  "lat": 9.9399,
+  "lon": 76.2602,
+  "id": 1273874
+ },
+ {
+  "slug": "indore",
+  "name": "Indore",
+  "admin1": "Madhya Pradesh",
+  "country": "India",
+  "cc": "IN",
+  "lat": 22.7179,
+  "lon": 75.8333,
+  "id": 1269743
+ },
+ {
+  "slug": "bhopal",
+  "name": "Bhopal",
+  "admin1": "Madhya Pradesh",
+  "country": "India",
+  "cc": "IN",
+  "lat": 23.2547,
+  "lon": 77.4029,
+  "id": 1275841
+ },
+ {
+  "slug": "patna",
+  "name": "Patna",
+  "admin1": "Bihar",
+  "country": "India",
+  "cc": "IN",
+  "lat": 25.5941,
+  "lon": 85.1356,
+  "id": 1260086
+ },
+ {
+  "slug": "varanasi",
+  "name": "Varanasi",
+  "admin1": "Uttar Pradesh",
+  "country": "India",
+  "cc": "IN",
+  "lat": 25.3167,
+  "lon": 83.0104,
+  "id": 1253405
+ },
+ {
+  "slug": "agra",
+  "name": "Agra",
+  "admin1": "Uttar Pradesh",
+  "country": "India",
+  "cc": "IN",
+  "lat": 27.1833,
+  "lon": 78.0167,
+  "id": 1279259
+ },
+ {
+  "slug": "amritsar",
+  "name": "Amritsar",
+  "admin1": "Punjab",
+  "country": "India",
+  "cc": "IN",
+  "lat": 31.6223,
+  "lon": 74.8753,
+  "id": 1278710
+ },
+ {
+  "slug": "tokyo",
+  "name": "Tokyo",
+  "country": "Japan",
+  "cc": "JP",
+  "lat": 35.6895,
+  "lon": 139.6917,
+  "id": 1850147
+ },
+ {
+  "slug": "osaka",
+  "name": "Osaka",
+  "country": "Japan",
+  "cc": "JP",
+  "lat": 34.6938,
+  "lon": 135.5011,
+  "id": 1853909
+ },
+ {
+  "slug": "kyoto",
+  "name": "Kyoto",
+  "country": "Japan",
+  "cc": "JP",
+  "lat": 35.0211,
+  "lon": 135.7539,
+  "id": 1857910
+ },
+ {
+  "slug": "seoul",
+  "name": "Seoul",
+  "country": "South Korea",
+  "cc": "KR",
+  "lat": 37.566,
+  "lon": 126.9784,
+  "id": 1835848
+ },
+ {
+  "slug": "beijing",
+  "name": "Beijing",
+  "admin1": "Beijing Municipality",
+  "country": "China",
+  "cc": "CN",
+  "lat": 39.9075,
+  "lon": 116.3972,
+  "id": 1816670
+ },
+ {
+  "slug": "shanghai",
+  "name": "Shanghai",
+  "admin1": "Shanghai Municipality",
+  "country": "China",
+  "cc": "CN",
+  "lat": 31.2222,
+  "lon": 121.4581,
+  "id": 1796236
+ },
+ {
+  "slug": "hong-kong",
+  "name": "Hong Kong",
+  "cc": "HK",
+  "lat": 22.2783,
+  "lon": 114.1747,
+  "id": 1819729
+ },
+ {
+  "slug": "taipei",
+  "name": "Taipei",
+  "admin1": "Taiwan",
+  "country": "Taiwan",
+  "cc": "TW",
+  "lat": 25.0531,
+  "lon": 121.5264,
+  "id": 1668341
+ },
+ {
+  "slug": "singapore",
+  "name": "Singapore",
+  "country": "Singapore",
+  "cc": "SG",
+  "lat": 1.2897,
+  "lon": 103.8501,
+  "id": 1880252
+ },
+ {
+  "slug": "bangkok",
+  "name": "Bangkok",
+  "country": "Thailand",
+  "cc": "TH",
+  "lat": 13.754,
+  "lon": 100.5014,
+  "id": 1609350
+ },
+ {
+  "slug": "kuala-lumpur",
+  "name": "Kuala Lumpur",
+  "country": "Malaysia",
+  "cc": "MY",
+  "lat": 3.1412,
+  "lon": 101.6865,
+  "id": 1735161
+ },
+ {
+  "slug": "jakarta",
+  "name": "Jakarta",
+  "admin1": "Jakarta Special Capital Region",
+  "country": "Indonesia",
+  "cc": "ID",
+  "lat": -6.2146,
+  "lon": 106.8451,
+  "id": 1642911
+ },
+ {
+  "slug": "manila",
+  "name": "Manila",
+  "admin1": "National Capital Region",
+  "country": "Philippines",
+  "cc": "PH",
+  "lat": 14.6042,
+  "lon": 120.9822,
+  "id": 1701668
+ },
+ {
+  "slug": "ho-chi-minh-city",
+  "name": "Ho Chi Minh City",
+  "admin1": "Ho Chi Minh City (HCMC)",
+  "country": "Vietnam",
+  "cc": "VN",
+  "lat": 10.823,
+  "lon": 106.6297,
+  "id": 1566083
+ },
+ {
+  "slug": "hanoi",
+  "name": "Hanoi",
+  "country": "Vietnam",
+  "cc": "VN",
+  "lat": 21.0245,
+  "lon": 105.8412,
+  "id": 1581130
+ },
+ {
+  "slug": "dhaka",
+  "name": "Dhaka",
+  "admin1": "Dhaka Division",
+  "country": "Bangladesh",
+  "cc": "BD",
+  "lat": 23.7104,
+  "lon": 90.4074,
+  "id": 1185241
+ },
+ {
+  "slug": "karachi",
+  "name": "Karachi",
+  "admin1": "Sindh",
+  "country": "Pakistan",
+  "cc": "PK",
+  "lat": 24.8608,
+  "lon": 67.0104,
+  "id": 1174872
+ },
+ {
+  "slug": "lahore",
+  "name": "Lahore",
+  "admin1": "Punjab",
+  "country": "Pakistan",
+  "cc": "PK",
+  "lat": 31.558,
+  "lon": 74.3507,
+  "id": 1172451
+ },
+ {
+  "slug": "kathmandu",
+  "name": "Kathmandu",
+  "admin1": "Bagmati Province",
+  "country": "Nepal",
+  "cc": "NP",
+  "lat": 27.7017,
+  "lon": 85.3206,
+  "id": 1283240
+ },
+ {
+  "slug": "colombo",
+  "name": "Colombo",
+  "admin1": "Western Province",
+  "country": "Sri Lanka",
+  "cc": "LK",
+  "lat": 6.9355,
+  "lon": 79.8487,
+  "id": 1248991
+ },
+ {
+  "slug": "dubai",
+  "name": "Dubai",
+  "country": "United Arab Emirates",
+  "cc": "AE",
+  "lat": 25.0773,
+  "lon": 55.3093,
+  "id": 292223
+ },
+ {
+  "slug": "abu-dhabi",
+  "name": "Abu Dhabi",
+  "admin1": "Abu Dhabi Emirate",
+  "country": "United Arab Emirates",
+  "cc": "AE",
+  "lat": 24.4512,
+  "lon": 54.397,
+  "id": 292968
+ },
+ {
+  "slug": "doha",
+  "name": "Doha",
+  "admin1": "Baladiyat ad Dawhah",
+  "country": "Qatar",
+  "cc": "QA",
+  "lat": 25.2855,
+  "lon": 51.531,
+  "id": 290030
+ },
+ {
+  "slug": "riyadh",
+  "name": "Riyadh",
+  "admin1": "Riyadh Region",
+  "country": "Saudi Arabia",
+  "cc": "SA",
+  "lat": 24.6877,
+  "lon": 46.7219,
+  "id": 108410
+ },
+ {
+  "slug": "tel-aviv",
+  "name": "Tel Aviv",
+  "country": "Israel",
+  "cc": "IL",
+  "lat": 32.0809,
+  "lon": 34.7806,
+  "id": 293397
+ },
+ {
+  "slug": "amman",
+  "name": "Amman",
+  "admin1": "Amman Governorate",
+  "country": "Jordan",
+  "cc": "JO",
+  "lat": 31.9552,
+  "lon": 35.945,
+  "id": 250441
+ },
+ {
+  "slug": "tehran",
+  "name": "Tehran",
+  "country": "Iran",
+  "cc": "IR",
+  "lat": 35.6944,
+  "lon": 51.4215,
+  "id": 112931
+ },
+ {
+  "slug": "kuwait-city",
+  "name": "Kuwait City",
+  "admin1": "Al Asimah",
+  "country": "Kuwait",
+  "cc": "KW",
+  "lat": 29.367,
+  "lon": 47.9743,
+  "id": 285787
+ },
+ {
+  "slug": "muscat",
+  "name": "Muscat",
+  "country": "Oman",
+  "cc": "OM",
+  "lat": 23.5841,
+  "lon": 58.4078,
+  "id": 287286
+ },
+ {
+  "slug": "cairo",
+  "name": "Cairo",
+  "admin1": "Cairo Governorate",
+  "country": "Egypt",
+  "cc": "EG",
+  "lat": 30.0626,
+  "lon": 31.2497,
+  "id": 360630
+ },
+ {
+  "slug": "lagos",
+  "name": "Lagos",
+  "country": "Nigeria",
+  "cc": "NG",
+  "lat": 6.4541,
+  "lon": 3.3947,
+  "id": 2332459
+ },
+ {
+  "slug": "nairobi",
+  "name": "Nairobi",
+  "admin1": "Nairobi County",
+  "country": "Kenya",
+  "cc": "KE",
+  "lat": -1.2833,
+  "lon": 36.8167,
+  "id": 184745
+ },
+ {
+  "slug": "johannesburg",
+  "name": "Johannesburg",
+  "admin1": "Gauteng",
+  "country": "South Africa",
+  "cc": "ZA",
+  "lat": -26.2023,
+  "lon": 28.0436,
+  "id": 993800
+ },
+ {
+  "slug": "cape-town",
+  "name": "Cape Town",
+  "admin1": "Western Cape",
+  "country": "South Africa",
+  "cc": "ZA",
+  "lat": -33.9258,
+  "lon": 18.4232,
+  "id": 3369157
+ },
+ {
+  "slug": "casablanca",
+  "name": "Casablanca",
+  "admin1": "Casablanca-Settat",
+  "country": "Morocco",
+  "cc": "MA",
+  "lat": 33.5883,
+  "lon": -7.6114,
+  "id": 2553604
+ },
+ {
+  "slug": "marrakesh",
+  "name": "Marrakesh",
+  "admin1": "Marrakesh-Safi",
+  "country": "Morocco",
+  "cc": "MA",
+  "lat": 31.6342,
+  "lon": -7.9999,
+  "id": 2542997
+ },
+ {
+  "slug": "accra",
+  "name": "Accra",
+  "admin1": "Greater Accra Region",
+  "country": "Ghana",
+  "cc": "GH",
+  "lat": 5.556,
+  "lon": -0.1969,
+  "id": 2306104
+ },
+ {
+  "slug": "addis-ababa",
+  "name": "Addis Ababa",
+  "country": "Ethiopia",
+  "cc": "ET",
+  "lat": 9.025,
+  "lon": 38.7469,
+  "id": 344979
+ },
+ {
+  "slug": "dakar",
+  "name": "Dakar",
+  "country": "Senegal",
+  "cc": "SN",
+  "lat": 14.6937,
+  "lon": -17.4441,
+  "id": 2253354
+ },
+ {
+  "slug": "tunis",
+  "name": "Tunis",
+  "admin1": "Tunis Governorate",
+  "country": "Tunisia",
+  "cc": "TN",
+  "lat": 36.819,
+  "lon": 10.1658,
+  "id": 2464470
+ },
+ {
+  "slug": "sydney",
+  "name": "Sydney",
+  "admin1": "New South Wales",
+  "country": "Australia",
+  "cc": "AU",
+  "lat": -33.8678,
+  "lon": 151.2073,
+  "id": 2147714
+ },
+ {
+  "slug": "melbourne",
+  "name": "Melbourne",
+  "admin1": "Victoria",
+  "country": "Australia",
+  "cc": "AU",
+  "lat": -37.814,
+  "lon": 144.9633,
+  "id": 2158177
+ },
+ {
+  "slug": "brisbane",
+  "name": "Brisbane",
+  "admin1": "Queensland",
+  "country": "Australia",
+  "cc": "AU",
+  "lat": -27.4679,
+  "lon": 153.0281,
+  "id": 2174003
+ },
+ {
+  "slug": "perth",
+  "name": "Perth",
+  "admin1": "Western Australia",
+  "country": "Australia",
+  "cc": "AU",
+  "lat": -31.9522,
+  "lon": 115.8614,
+  "id": 2063523
+ },
+ {
+  "slug": "adelaide",
+  "name": "Adelaide",
+  "admin1": "South Australia",
+  "country": "Australia",
+  "cc": "AU",
+  "lat": -34.9287,
+  "lon": 138.5986,
+  "id": 2078025
+ },
+ {
+  "slug": "auckland",
+  "name": "Auckland",
+  "country": "New Zealand",
+  "cc": "NZ",
+  "lat": -36.8485,
+  "lon": 174.7635,
+  "id": 2193733
+ },
+ {
+  "slug": "wellington",
+  "name": "Wellington",
+  "admin1": "Wellington Region",
+  "country": "New Zealand",
+  "cc": "NZ",
+  "lat": -41.2866,
+  "lon": 174.7756,
+  "id": 2179537
+ }
+]

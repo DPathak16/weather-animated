@@ -79,6 +79,14 @@ npm run build
 
 The production build goes to `dist/weather-animated/browser`. The weather icons are copied from `node_modules` into `icons/` at build time.
 
+After the Angular build, `scripts/seo-pages.mjs` adds what search engines read: a page for each city in `src/seo/cities.json` (with its own title, description, link preview and structured data, plus links to nearby cities), `404.html`, `sitemap.xml` and `robots.txt`. `vercel.json` tells Vercel to run `npm run build`, serve those pages at addresses like `/weather/toronto`, and send any other `/weather/<name>-<id>` address (a place found by search) to the app.
+
+## Search engines
+
+- **Site address and texts:** `src/seo/site.json`. If the site moves to its own domain, change `url` there, then run `node scripts/seo-pages.mjs --update-index` to update the home page's tags in `src/index.html`.
+- **The list of cities:** edit the list in `scripts/make-cities.mjs` and run `node scripts/make-cities.mjs` (it looks each city up on Open-Meteo, so it needs the internet), then rebuild.
+- **The link preview picture:** `public/og-image.jpg`, 1200×630.
+
 ## Translations
 
 Texts are keyed by their English wording, with `{placeholders}`, in `src/app/core/i18n/{es,fr,hi}.ts`. Anything missing shows in English. A test checks each language has every text with the same placeholders. Each language's table loads only when it's picked.
@@ -118,6 +126,7 @@ src/
     core/i18n.ts, i18n/*.ts        Languages: t(), the tr pipe, dates and times; the Spanish, French and Hindi texts
     core/units.ts                  °C/°F, km/h/mph, compass points, UV levels
     core/settings.service.ts       Units, language, sound, recent places and saved cities, kept in the browser
+    core/seo.ts, seo.service.ts    Page addresses for cities and places; the page title, description and canonical link
     scene/weather-scene.component.ts  The canvas behind the page and its animation loop
     scene/scene-engine.ts          Puts the layers together and fades between weathers
     scene/sky.ts, celestial.ts     Sky colours; the sun, the moon (phase, tilt, seas, earthshine) and stars
@@ -125,6 +134,11 @@ src/
                                    The weather layers; rainbow, northern lights, heat shimmer and hail
     scene/scene-params.ts          Forecast → scene for now or any hour: sun position, the real moon, rain strength
     scene/ambient-sound.service.ts The generated weather sounds
+  seo/cities.json, site.json       The cities with their own pages; the site's address and texts
+scripts/
+  seo-pages.mjs                    Builds the city pages, 404 page, sitemap and robots.txt after ng build
+  make-cities.mjs                  Looks up the list of cities on Open-Meteo and writes src/seo/cities.json
+vercel.json                        Build command and page addresses on Vercel
 ```
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).

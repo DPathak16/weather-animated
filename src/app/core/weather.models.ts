@@ -34,7 +34,8 @@ export interface HourForecast {
 }
 
 /** A place. `country` is its ISO code ("CA") when known: search results have it, "My location" doesn't. */
-export type Suggestion = { name: string; subtitle: string; lat: number; lon: number; country?: string };
+/** A place: from a search, a saved city or a city page. `id` is Open-Meteo's (GeoNames) place ID. */
+export type Suggestion = { name: string; subtitle: string; lat: number; lon: number; country?: string; id?: number };
 
 /** Just enough current weather for a saved-city chip. */
 export interface BriefWeather {
@@ -73,14 +74,18 @@ export interface AirQualityResponse {
 }
 
 export interface GeoResult {
-  results?: Array<{
-    name: string;
-    country?: string;
-    country_code?: string;
-    admin1?: string;
-    latitude: number;
-    longitude: number;
-  }>;
+  results?: Array<GeoPlace>;
+}
+
+/** One place from Open-Meteo's geocoding service. */
+export interface GeoPlace {
+  id?: number;
+  name: string;
+  country?: string;
+  country_code?: string;
+  admin1?: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface ForecastResponse {

@@ -1,8 +1,9 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, HostListener, OnDestroy, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
-import { Subject, catchError, debounceTime, distinctUntilChanged, interval, of, switchMap, takeUntil } from 'rxjs';
+import { Subject, SubscriptionLike, catchError, debounceTime, distinctUntilChanged, interval, of, switchMap, takeUntil } from 'rxjs';
 
 import { AirView, buildAirView } from './core/air-quality';
 import { LightWindow, MoonPanel, lightWindows, moonPanel } from './core/almanac';
@@ -14,6 +15,8 @@ import { LANGS, Lang, TrPipe, dateLocale, formatClock, formatHour, loadLang, set
 import { localIso } from './core/almanac';
 import { KpEntry, auroraStrength, kpAt } from './core/aurora';
 import { POPULAR_PLACES_LIST } from './core/places';
+import { City, SITE, absoluteUrl, cityPlace, nearbyCities, parsePath, placePath } from './core/seo';
+import { SeoService } from './core/seo.service';
 import { hideSplash } from './core/splash';
 import { drawShareCard } from './core/share-card';
 import { CompareComponent } from './features/compare.component';
@@ -55,7 +58,7 @@ export const HOUR_COL = 68;
 
 /** Quick picks shown before anything has been searched. */
 export const POPULAR_PLACES: Suggestion[] = POPULAR_PLACES_LIST;
-const APP_NAME = 'What Is My Weather';
+const APP_NAME = SITE.name;
 
 const REFRESH_MS = 15 * 60_000;
 /** Playing the day: how long each hour takes, and how often the sky moves on. */
@@ -63,6 +66,9 @@ export const PLAY_MS_PER_HOUR = 1200;
 /** Playing the week goes faster: the whole week in about 40 seconds. */
 export const PLAY_WEEK_MS_PER_HOUR = 240;
 export const PLAY_FRAME_MS = 1000 / 30;
+
+/** How a new page address goes into the browser's history. */
+type Nav = 'push' | 'replace';
 
 const placeKey = (p: Suggestion) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 
@@ -75,6 +81,13 @@ const placeKey = (p: Suggestion) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 export class AppComponent implements OnDestroy {
   readonly hourCol = HOUR_COL;
   readonly popular = POPULAR_PLACES;
+  /** Other cities' pages, linked at the foot of the page: nearby ones, or well-known ones on the home page. */
+  cityLinks: City[] = nearbyCities(null);
+  /** A listed city as a place, for the links. */
+  readonly cityPlace = cityPlace;
+  /** The place being loaded, for the tab title before its forecast arrives. */
+  private target?: Suggestion;
+  private popstate?: SubscriptionLike;
 
   /** What the animated background and the ambient sound show and play. */
   scene: SceneParams = DEFAULT_SCENE;
@@ -180,6 +193,8 @@ export class AppComponent implements OnDestroy {
     private sound: AmbientSoundService,
     readonly settings: SettingsService,
     private title: Title,
+    private location: Location,
+    private seo: SeoService,
   ) {
     this.query$
       .pipe(
@@ -218,11 +233,10 @@ export class AppComponent implements OnDestroy {
     if (this.settings.lang() !== 'en') void this.setLanguage(this.settings.lang(), false);
 
     this.updateTitle();
-    // Pick up where the last visit left off.
-    const last = this.settings.recents()[0];
-    if (last) this.choose(last);
-    // Otherwise the welcome screen is ready: it's drawn long before the loading screen's fade ends.
-    else hideSplash();
+    // Show what the address asks for: a city's page, or the home page (which picks up where the last
+    // visit left off). The browser's back and forward buttons then move between the cities you've seen.
+    this.openPath(this.location.path(), true);
+    this.popstate = this.location.subscribe((e) => this.openPath(e.url ?? this.location.path(), false));
     this.refreshFavorites();
   }
 
@@ -272,12 +286,113 @@ export class AppComponent implements OnDestroy {
     }
   }
 
-  choose(place: Suggestion) {
+  /** Shows a place. Its page address goes into the browser's history, unless `nav` says to replace the current one. */
+  choose(place: Suggestion, nav: Nav = 'push') {
     this.cityQuery = '';
     this.suggestions = [];
     this.activeIndex = -1;
     this.searchFocused = false;
-    this.loadWeather(place);
+    this.loadWeather(place, false, nav);
+  }
+
+  /** Follows a link to a city's page inside the app, unless it's being opened in a new tab or window. */
+  openLink(e: MouseEvent, place: Suggestion) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    this.choose(place);
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  }
+
+  /** A place's page address, for links. */
+  pathOf(place: Suggestion): string {
+    return placePath(place) ?? '/';
+  }
+
+  get cityLinksTitle(): string {
+    return this.selectedPlace ? 'Weather nearby' : 'Weather around the world';
+  }
+
+  // ─── Addresses ─────────────────────────────────────────────────────────────
+
+  /** Shows what an address asks for. */
+  private openPath(path: string, firstVisit: boolean) {
+    const route = parsePath(path);
+    if (route.kind === 'city') return this.choose(cityPlace(route.city), 'replace');
+    if (route.kind === 'place') return this.openPlaceId(route.id);
+    if (route.kind === 'missing') return this.showMissing();
+    // The home page reopens the last city on a new visit; going back to it shows the welcome.
+    const last = firstVisit ? this.settings.recents()[0] : undefined;
+    if (last) return this.choose(last, 'replace');
+    if (this.currentPath() !== '/') this.location.replaceState('/');
+    this.showHome();
+  }
+
+  /** A place that isn't on the list of cities, by its Open-Meteo ID. */
+  private openPlaceId(id: number) {
+    this.request$.next();
+    this.loading = true;
+    this.error = '';
+    this.weather
+      .getPlace(id)
+      .pipe(takeUntil(this.request$), takeUntil(this.destroy$))
+      .subscribe({
+        next: (place) => this.choose(place, 'replace'),
+        error: (e: HttpErrorResponse) => (e.status === 400 || e.status === 404 ? this.showMissing() : this.loadFailed()),
+      });
+  }
+
+  private showHome() {
+    this.request$.next();
+    this.clearForecast();
+    this.loading = false;
+    this.error = '';
+    this.status = tr('Search for a city or use your location.');
+    this.seo.home();
+    this.cityLinks = nearbyCities(null);
+    this.updateTitle();
+    hideSplash();
+  }
+
+  /** A /weather/ address for a place that doesn't exist. */
+  private showMissing() {
+    this.request$.next();
+    this.clearForecast();
+    this.loading = false;
+    this.error = tr('We couldn’t find that place. Search for a city instead.');
+    this.status = this.error;
+    this.seo.missing();
+    this.cityLinks = nearbyCities(null);
+    this.updateTitle();
+    hideSplash();
+  }
+
+  /** Back to the welcome screen: no place, and a calm sky. */
+  private clearForecast() {
+    this.target = undefined;
+    if (!this.forecast && !this.view.length) return;
+    this.stopPlaying();
+    this.exitAmbient();
+    this.forecast = undefined;
+    this.view = [];
+    this.selectedPlace = undefined;
+    this.setScene(DEFAULT_SCENE);
+  }
+
+  /** Puts a place's page address in the address bar and its description in the page's tags. */
+  private showPage(place: Suggestion, nav: Nav) {
+    const path = placePath(place);
+    const want = path ?? '/';
+    if (want !== this.currentPath()) {
+      if (nav === 'push') this.location.go(want);
+      else this.location.replaceState(want);
+    }
+    this.seo.place(place, path);
+    this.cityLinks = nearbyCities(place);
+  }
+
+  private currentPath(): string {
+    return this.location.path().split(/[?#]/)[0] || '/';
   }
 
   /** Kept for callers that pick a suggestion directly. */
@@ -361,7 +476,31 @@ export class AppComponent implements OnDestroy {
   /** The browser tab shows the temperature and place, such as "2° Toronto · What Is My Weather". */
   private updateTitle() {
     const f = this.forecast;
-    this.title.setTitle(f && this.selectedPlace ? `${this.t(f.current.temperature_2m)} ${this.placeName()} · ${APP_NAME}` : APP_NAME);
+    const place = this.selectedPlace;
+    if (f && place) {
+      // On a city's page the tab names the page, as search results do. In the background, where a
+      // glance at the tab is all you get, it shows the temperature.
+      const page = placePath(place) && !this.tabHidden();
+      this.title.setTitle(page ? this.pageTitle(place) : `${this.t(f.current.temperature_2m)} ${this.placeName()} · ${APP_NAME}`);
+    } else if (this.target && placePath(this.target)) {
+      this.title.setTitle(this.pageTitle(this.target));
+    } else {
+      this.title.setTitle(`${APP_NAME} · ${tr(SITE.tagline)}`);
+    }
+  }
+
+  private pageTitle(place: Suggestion): string {
+    return `${tr(SITE.cityHeading, { city: place.name })} · ${APP_NAME}`;
+  }
+
+  /** Whether the page is in a background tab. */
+  tabHidden(): boolean {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange() {
+    this.updateTitle();
   }
 
   /** Sound has to start from a click: browsers block audio until the person interacts. */
@@ -402,11 +541,15 @@ export class AppComponent implements OnDestroy {
 
   // ─── Loading ───────────────────────────────────────────────────────────────
 
-  private loadWeather(place: Suggestion, quiet = false) {
+  private loadWeather(place: Suggestion, quiet = false, nav: Nav = 'push') {
     this.request$.next();
     this.loading = !quiet;
     this.error = '';
-    if (!quiet) this.status = tr('Loading the weather for {city}…', { city: this.nameOf(place) });
+    if (!quiet) {
+      this.status = tr('Loading the weather for {city}…', { city: this.nameOf(place) });
+      this.target = place;
+      this.updateTitle();
+    }
 
     // Official warnings: refreshed with the forecast.
     if (!quiet) {
@@ -456,6 +599,7 @@ export class AppComponent implements OnDestroy {
           if (pendingAir !== undefined) this.airView = pendingAir;
           else if (!quiet) this.airView = null;
           this.apply(data, quiet);
+          if (!quiet) this.showPage(place, nav);
           this.status = tr('Showing the weather for {city}: {weather}, {temp}.', {
             city: this.nameOf(place),
             weather: this.label(),
@@ -465,16 +609,21 @@ export class AppComponent implements OnDestroy {
           hideSplash();
         },
         error: () => {
-          this.loading = false;
-          hideSplash();
-          if (!quiet) {
-            this.error = this.offline
-              ? tr('You’re offline, and this place isn’t saved on this device yet.')
-              : tr('Couldn’t load the weather. Check your connection and try again.');
-            this.status = this.error;
-          }
+          if (quiet) {
+            this.loading = false;
+            hideSplash();
+          } else this.loadFailed();
         },
       });
+  }
+
+  private loadFailed() {
+    this.loading = false;
+    hideSplash();
+    this.error = this.offline
+      ? tr('You’re offline, and this place isn’t saved on this device yet.')
+      : tr('Couldn’t load the weather. Check your connection and try again.');
+    this.status = this.error;
   }
 
   private apply(data: ForecastResponse, quiet = false) {
@@ -804,7 +953,8 @@ export class AppComponent implements OnDestroy {
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       if (nav.canShare?.({ files: [file] }) && typeof nav.share === 'function') {
         try {
-          await nav.share({ files: [file], title: APP_NAME, text });
+          const path = placePath(place);
+          await nav.share({ files: [file], title: APP_NAME, text, ...(path ? { url: absoluteUrl(path) } : {}) });
           this.flashShare(tr('Shared'));
         } catch (e) {
           if ((e as DOMException)?.name !== 'AbortError') this.saveFile(blob, name);
@@ -1185,6 +1335,7 @@ export class AppComponent implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.popstate?.unsubscribe();
     this.exitAmbient();
     clearTimeout(this.ambientTimer);
     clearTimeout(this.shareTimer);

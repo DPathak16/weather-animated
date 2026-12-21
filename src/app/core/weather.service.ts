@@ -11,11 +11,22 @@ import {
   BriefWeather,
   CurrentOnlyResponse,
   ForecastResponse,
+  GeoPlace,
   GeoResult,
   Suggestion,
 } from './weather.models';
 
 const POLLEN = ['alder', 'birch', 'grass', 'mugwort', 'olive', 'ragweed'].map((p) => `${p}_pollen`).join(',');
+
+/** A geocoding result as the app's place. */
+const toPlace = (r: GeoPlace): Suggestion => ({
+  name: r.name,
+  subtitle: [r.admin1 !== r.name ? r.admin1 : '', r.country].filter(Boolean).join(', '),
+  lat: r.latitude,
+  lon: r.longitude,
+  ...(r.country_code ? { country: r.country_code.toUpperCase() } : {}),
+  ...(r.id ? { id: r.id } : {}),
+});
 
 @Injectable({ providedIn: 'root' })
 export class WeatherService {
@@ -33,17 +44,13 @@ export class WeatherService {
       .set('language', lang())
       .set('format', 'json');
 
-    return this.http.get<GeoResult>(this.geoUrl, { params }).pipe(
-      map((res) =>
-        (res.results ?? []).map((r) => ({
-          name: r.name,
-          subtitle: [r.admin1, r.country].filter(Boolean).join(', '),
-          lat: r.latitude,
-          lon: r.longitude,
-          ...(r.country_code ? { country: r.country_code.toUpperCase() } : {}),
-        }))
-      )
-    );
+    return this.http.get<GeoResult>(this.geoUrl, { params }).pipe(map((res) => (res.results ?? []).map(toPlace)));
+  }
+
+  /** One place by its Open-Meteo ID, for a city page's address. Errors with status 400 if there's no such place. */
+  getPlace(id: number): Observable<Suggestion> {
+    const params = new HttpParams().set('id', String(id)).set('language', lang());
+    return this.http.get<GeoPlace>('https://geocoding-api.open-meteo.com/v1/get', { params }).pipe(map(toPlace));
   }
 
   getForecast(lat: number, lon: number): Observable<ForecastResponse> {

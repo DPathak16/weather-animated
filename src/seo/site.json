@@ -1,0 +1,11 @@
+{
+  "url": "https://weather-animated.vercel.app",
+  "name": "What Is My Weather",
+  "tagline": "Live weather with an animated sky",
+  "homeDescription": "Live weather for any city: hourly and 7-day forecasts, air quality, sunrise, sunset and the moon, on an animated sky that matches the weather.",
+  "cityHeading": "{city} weather: hourly and 7-day forecast",
+  "cityDescription": "Live weather for {where}: hourly and 7-day forecasts, air quality, sunrise, sunset and the moon, on an animated sky that matches the weather.",
+  "ogImage": "/og-image.jpg",
+  "ogImageAlt": "What Is My Weather: a sun and a cloud on a twilight sky",
+  "featured": ["toronto", "new-york", "london", "paris", "tokyo", "mumbai", "delhi", "sydney", "dubai", "los-angeles", "madrid", "mexico-city", "berlin", "singapore", "vancouver", "sao-paulo"]
+}

@@ -771,9 +771,9 @@
         </p>
         <div class="mt-6 flex flex-wrap justify-center gap-2 animate-rise [animation-delay:200ms]">
           @for (p of popular; track p.name) {
-            <button type="button" class="glass rounded-full px-4 py-2 text-sm font-medium transition hover:-translate-y-0.5 hover:bg-slate-900/50" (click)="choose(p)">
+            <a [href]="pathOf(p)" class="glass rounded-full px-4 py-2 text-sm font-medium transition hover:-translate-y-0.5 hover:bg-slate-900/50" (click)="openLink($event, p)">
               {{ p.name }}
-            </button>
+            </a>
           }
         </div>
         <button
@@ -789,6 +789,17 @@
   }
 
   <footer class="mt-auto pt-4 text-center text-xs text-white/60 text-shadow-sm">
+    <!-- Links to other cities' pages: handy for visitors, and how search engines find them all. -->
+    <nav class="mx-auto mb-4 max-w-3xl" aria-labelledby="city-links-title">
+      <h2 id="city-links-title" class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/70">{{ cityLinksTitle | tr }}</h2>
+      <ul class="flex flex-wrap justify-center gap-x-1 gap-y-1">
+        @for (c of cityLinks; track c.slug) {
+          <li>
+            <a class="inline-block rounded-full px-2.5 py-1.5 text-[13px] text-white/80 transition hover:bg-white/10 hover:text-white" [href]="'/weather/' + c.slug" (click)="openLink($event, cityPlace(c))">{{ c.name }}</a>
+          </li>
+        }
+      </ul>
+    </nav>
     {{ 'Weather data by' | tr }} <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
     · {{ 'Animated icons by' | tr }} <a class="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://github.com/basmilius/weather-icons" target="_blank" rel="noopener">Meteocons</a>
   </footer>

@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { SpyLocation, provideLocationMocks } from '@angular/common/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
@@ -35,7 +37,7 @@ describe('AppComponent', () => {
     KEYS.forEach((k) => localStorage.removeItem(k));
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideLocationMocks()],
     }).compileComponents();
   });
 
@@ -72,7 +74,7 @@ describe('AppComponent', () => {
     expect(el().querySelector('h1')?.textContent).toContain('The weather, brought to life');
     expect(el().querySelector('app-weather-scene canvas')).not.toBeNull();
     expect(el().querySelector('button[aria-label="Weather sounds"]')?.getAttribute('aria-pressed')).toBe('false');
-    const picks = Array.from(el().querySelectorAll('main button')).map((b) => b.textContent?.trim());
+    const picks = Array.from(el().querySelectorAll('main a')).map((b) => b.textContent?.trim());
     expect(picks).toContain('Tokyo');
     expect(el().querySelector('nav[aria-label="Saved cities"]')).toBeNull();
   });
@@ -130,7 +132,7 @@ describe('AppComponent', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideLocationMocks()],
     });
     create();
     const req = forecastReq();
@@ -548,14 +550,158 @@ describe('AppComponent', () => {
     expect(el().textContent).toContain('Feels like');
   });
 
-  it('puts the temperature and place in the browser tab', () => {
+  it('names the page in the tab, and shows the temperature while the tab is in the background', () => {
     create();
     fixture.detectChanges();
-    expect(document.title).toBe('What Is My Weather');
+    expect(document.title).toBe('What Is My Weather · Live weather with an animated sky');
     loadToronto(3, 0);
+    expect(document.title).toBe('Toronto weather: hourly and 7-day forecast · What Is My Weather');
+    const hidden = spyOn(app, 'tabHidden').and.returnValue(true);
+    app.onVisibilityChange();
     expect(document.title).toBe('0° Toronto · What Is My Weather');
     app.setUnits('imperial');
     expect(document.title).toBe('33° Toronto · What Is My Weather');
+    hidden.and.returnValue(false);
+    app.onVisibilityChange();
+    expect(document.title).toBe('Toronto weather: hourly and 7-day forecast · What Is My Weather');
+  });
+
+  describe('page addresses', () => {
+    const GEO_GET = 'https://geocoding-api.open-meteo.com/v1/get';
+    const loc = () => TestBed.inject(Location) as SpyLocation;
+    const head = (selector: string, attr: string) => document.head.querySelector(selector)?.getAttribute(attr) ?? null;
+    /** Answers the forecast and air quality requests for whatever is loading. */
+    function answer(): string | null {
+      const req = forecastReq();
+      req.flush(makeForecast());
+      airReq().flush(makeAirQuality());
+      fixture.detectChanges();
+      return req.request.params.get('latitude');
+    }
+
+    beforeEach(() => document.head.querySelectorAll('meta[name="robots"], link[rel="canonical"]').forEach((n) => n.remove()));
+
+    it('opens the city a page address names, rather than the last one, and describes it for search engines', () => {
+      localStorage.setItem('wa.recents', JSON.stringify([TORONTO]));
+      loc().go('/weather/tokyo');
+      create();
+      expect(document.title).toBe('Tokyo weather: hourly and 7-day forecast · What Is My Weather');
+      expect(answer()).toBe('35.6895');
+      expect(app.selectedPlace?.name).toBe('Tokyo');
+      expect(loc().path()).toBe('/weather/tokyo');
+      expect(head('link[rel="canonical"]', 'href')).toBe('https://weather-animated.vercel.app/weather/tokyo');
+      expect(head('meta[property="og:url"]', 'content')).toBe('https://weather-animated.vercel.app/weather/tokyo');
+      expect(head('meta[name="description"]', 'content')).toContain('Live weather for Tokyo, Japan:');
+      expect(head('meta[name="robots"]', 'content')).toBeNull();
+    });
+
+    it('puts the city you pick in the address bar, and the back button goes back to the one before', () => {
+      create();
+      fixture.detectChanges();
+      loadToronto(3, 1);
+      expect(loc().path()).toBe('/weather/toronto');
+      app.choose(TOKYO);
+      answer();
+      expect(loc().path()).toBe('/weather/tokyo');
+      loc().back();
+      expect(answer()).toBe('43.6533');
+      expect(app.selectedPlace?.name).toBe('Toronto');
+      expect(loc().path()).toBe('/weather/toronto');
+    });
+
+    it('goes back to the welcome screen from the first city picked', () => {
+      create();
+      fixture.detectChanges();
+      loadToronto(3, 1);
+      loc().back();
+      fixture.detectChanges();
+      expect(app.forecast).toBeUndefined();
+      expect(el().querySelector('h1')?.textContent).toContain('The weather, brought to life');
+      expect(head('link[rel="canonical"]', 'href')).toBe('https://weather-animated.vercel.app/');
+    });
+
+    it('gives the last city its address when the home page reopens it', () => {
+      localStorage.setItem('wa.recents', JSON.stringify([TORONTO]));
+      create();
+      answer();
+      expect(loc().path()).toBe('/weather/toronto');
+    });
+
+    it('looks up a place that isn’t on the list of cities by its ID', () => {
+      loc().go('/weather/guelph-5967629');
+      create();
+      const geo = http.expectOne((r) => r.url === GEO_GET);
+      expect(geo.request.params.get('id')).toBe('5967629');
+      geo.flush({ id: 5967629, name: 'Guelph', admin1: 'Ontario', country: 'Canada', country_code: 'CA', latitude: 43.55, longitude: -80.25 });
+      expect(answer()).toBe('43.55');
+      expect(app.selectedPlace?.name).toBe('Guelph');
+      // The address is tidied to the place's full name.
+      expect(loc().path()).toBe('/weather/guelph-ontario-canada-5967629');
+      expect(head('link[rel="canonical"]', 'href')).toBe('https://weather-animated.vercel.app/weather/guelph-ontario-canada-5967629');
+    });
+
+    it('says so when an address names no place, and keeps that page out of search results', () => {
+      loc().go('/weather/nowhere');
+      create();
+      fixture.detectChanges();
+      expect(el().querySelector('[role="alert"]')?.textContent).toContain('We couldn’t find that place');
+      expect(head('meta[name="robots"]', 'content')).toBe('noindex');
+      expect(head('link[rel="canonical"]', 'href')).toBeNull();
+      // Picking a city puts it right.
+      loadToronto(3, 1);
+      expect(head('meta[name="robots"]', 'content')).toBeNull();
+    });
+
+    it('says so for an ID that matches no place', () => {
+      loc().go('/weather/somewhere-999999999');
+      create();
+      http.expectOne((r) => r.url === GEO_GET).flush({ reason: 'Location ID not found.', error: true }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+      expect(el().querySelector('[role="alert"]')?.textContent).toContain('We couldn’t find that place');
+    });
+
+    it('sends any other address to the home page', () => {
+      loc().go('/somewhere/else');
+      create();
+      fixture.detectChanges();
+      expect(loc().path()).toBe('/');
+      expect(el().querySelector('h1')?.textContent).toContain('The weather, brought to life');
+    });
+
+    it('links to nearby cities’ pages, and opens them without reloading', () => {
+      create();
+      loadToronto(3, 1);
+      const nav = el().querySelector('nav[aria-labelledby="city-links-title"]')!;
+      expect(nav.querySelector('h2')?.textContent).toContain('Weather nearby');
+      const links = Array.from(nav.querySelectorAll('a'));
+      expect(links.length).toBe(12);
+      expect(links[0].getAttribute('href')).toBe('/weather/mississauga');
+      spyOn(window, 'scrollTo');
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      links[0].dispatchEvent(click);
+      expect(click.defaultPrevented).toBeTrue();
+      answer();
+      expect(app.selectedPlace?.name).toBe('Mississauga');
+      expect(loc().path()).toBe('/weather/mississauga');
+      // A click that opens a new tab is left to the browser (this listener runs after the app's, then
+      // stops the test page itself from following the link).
+      let leftToBrowser = false;
+      links[1].addEventListener('click', (e) => ((leftToBrowser = !e.defaultPrevented), e.preventDefault()), { once: true });
+      links[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true }));
+      expect(leftToBrowser).toBeTrue();
+      http.expectNone((r) => r.url === FORECAST_URL && r.params.has('daily'));
+    });
+
+    it('links the welcome screen’s quick picks and well-known cities to their pages', () => {
+      create();
+      fixture.detectChanges();
+      const picks = Array.from(el().querySelectorAll<HTMLAnchorElement>('main a')).map((a) => a.getAttribute('href'));
+      expect(picks).toContain('/weather/toronto');
+      expect(picks).toContain('/weather/reykjavik');
+      const nav = el().querySelector('nav[aria-labelledby="city-links-title"]')!;
+      expect(nav.querySelector('h2')?.textContent).toContain('Weather around the world');
+      expect(nav.querySelectorAll('a').length).toBe(12);
+    });
   });
 
   describe('share', () => {
@@ -613,6 +759,7 @@ describe('AppComponent', () => {
       expect(calls.shared.length).toBe(1);
       const sent = calls.shared[0];
       expect(sent.files!.map((f) => f.name)).toEqual(['weather-toronto.png']);
+      expect(sent.url).toBe('https://weather-animated.vercel.app/weather/toronto');
       expect(sent.text).toContain('Toronto');
       expect(clicks).toEqual([]);
       expect(el().textContent).toContain('Shared');
