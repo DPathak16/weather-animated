@@ -21,6 +21,12 @@ export interface SceneParams {
    * so the scene is drawn that way round.
    */
   mirrored: boolean;
+  /** A rainbow, 0 to 1: sun out after rain, or sunny showers, with the sun low enough. */
+  rainbow?: number;
+  /** The northern or southern lights, 0 to 1, from the place and the geomagnetic activity. */
+  aurora?: number;
+  /** The real moment the scene shows (ms since 1970), when known. */
+  at?: number;
 }
 
 export type RGB = [number, number, number];

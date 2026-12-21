@@ -33,7 +33,8 @@ export interface HourForecast {
   precip: number;
 }
 
-export type Suggestion = { name: string; subtitle: string; lat: number; lon: number };
+/** A place. `country` is its ISO code ("CA") when known: search results have it, "My location" doesn't. */
+export type Suggestion = { name: string; subtitle: string; lat: number; lon: number; country?: string };
 
 /** Just enough current weather for a saved-city chip. */
 export interface BriefWeather {
@@ -75,6 +76,7 @@ export interface GeoResult {
   results?: Array<{
     name: string;
     country?: string;
+    country_code?: string;
     admin1?: string;
     latitude: number;
     longitude: number;
@@ -109,6 +111,8 @@ export interface ForecastResponse {
   hourly: {
     time: string[];
     temperature_2m: number[];
+    /** "Feels like" temperature; older cached forecasts may not have it. */
+    apparent_temperature?: number[];
     precipitation_probability: number[];
     weather_code: number[];
     is_day: number[];
@@ -116,6 +120,13 @@ export interface ForecastResponse {
     uv_index: number[];
     /** In metres. */
     visibility: number[];
+  };
+  /** Rain and snow quarter hour by quarter hour for the next 2 hours (interpolated outside Europe and North America). */
+  minutely_15?: {
+    time: string[];
+    /** mm in each quarter hour. */
+    precipitation: number[];
+    weather_code?: number[];
   };
   daily: {
     time: string[];

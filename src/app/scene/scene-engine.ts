@@ -1,4 +1,5 @@
 import { Moon, Stars, Sun } from './celestial';
+import { Aurora, Hail, HeatShimmer, Rainbow } from './effects';
 import { CloudStyle, Clouds } from './clouds';
 import { Fog } from './fog';
 import { GlassDrops } from './glass';
@@ -49,6 +50,13 @@ export class SceneEngine {
   readonly glass = new GlassDrops();
   readonly lightning = new Lightning();
   readonly fog = new Fog();
+  readonly rainbow = new Rainbow();
+  readonly aurora = new Aurora();
+  readonly shimmer = new HeatShimmer();
+  readonly hail = new Hail();
+  /** The depth effect: where the pointer or the tilt of the phone is, -1 to 1 each way. */
+  private tilt = { x: 0, y: 0 };
+  private tiltTarget = { x: 0, y: 0 };
 
   private w = 0;
   private h = 0;
@@ -83,6 +91,9 @@ export class SceneEngine {
     for (const layer of [this.sun, this.moon, this.stars, this.clouds, this.rain, this.snow, this.glass, this.lightning, this.fog]) {
       layer.resize(w, h);
     }
+    this.rainbow.resize(w, h);
+    this.aurora.resize(w, h);
+    this.hail.resize(w, h);
     this.shade = makeShade(this.ctx, w, h);
   }
 
@@ -109,6 +120,11 @@ export class SceneEngine {
     else this.params = p;
   }
 
+  /** Leans the scene a little towards the pointer or the tilt of the phone (each -1 to 1). */
+  setTilt(x: number, y: number): void {
+    this.tiltTarget = { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
+  }
+
   /** Jumps straight to the target state, with no transition. Used when motion is reduced. */
   snap(): void {
     if (this.pending) {
@@ -122,6 +138,10 @@ export class SceneEngine {
     this.moon.snap();
     this.stars.snap();
     this.snow.settle();
+    this.rainbow.snap();
+    this.aurora.snap();
+    this.shimmer.snap();
+    this.tilt = { x: 0, y: 0 };
     this.applyWeatherOpacity();
   }
 
@@ -153,6 +173,13 @@ export class SceneEngine {
     this.glass.update(dt);
     this.lightning.update(dt);
     this.fog.update(dt);
+    this.rainbow.update(dt);
+    this.aurora.update(dt);
+    this.shimmer.update(dt);
+    this.hail.update(dt);
+    const k = 1 - Math.exp(-dt * 3);
+    this.tilt.x += (this.tiltTarget.x - this.tilt.x) * k;
+    this.tilt.y += (this.tiltTarget.y - this.tilt.y) * k;
     this.render();
   }
 
@@ -161,19 +188,37 @@ export class SceneEngine {
     const { ctx, w, h } = this;
     if (!w || !h) return;
     drawSky(ctx, w, h, this.sky);
-    this.stars.draw(ctx);
-    this.moon.draw(ctx);
-    this.sun.draw(ctx);
-    this.clouds.draw(ctx);
-    this.lightning.drawBolt(ctx);
+    // Nearer layers shift further with the depth effect.
+    const at = (depth: number, draw: () => void) => {
+      if (!this.tilt.x && !this.tilt.y) return draw();
+      ctx.save();
+      ctx.translate(this.tilt.x * depth, this.tilt.y * depth * 0.6);
+      draw();
+      ctx.restore();
+    };
+    at(2, () => this.aurora.draw(ctx));
+    at(3, () => this.stars.draw(ctx));
+    at(6, () => {
+      this.moon.draw(ctx);
+      this.sun.draw(ctx);
+    });
+    at(16, () => this.clouds.draw(ctx));
+    at(9, () => {
+      const sun = this.sun.geometry();
+      this.rainbow.place(sun.x, clamp(1 - sun.y / (h * 0.7), 0, 1));
+      this.rainbow.draw(ctx);
+    });
+    at(16, () => this.lightning.drawBolt(ctx));
     this.fog.draw(ctx);
     this.rain.draw(ctx);
+    this.hail.draw(ctx);
     this.snow.draw(ctx);
     this.lightning.drawFlash(ctx);
     for (const g of this.shade) {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     }
+    this.shimmer.draw(ctx);
     // On the "window" in front of everything: frost at the edges, raindrops on the glass.
     this.snow.drawFrost(ctx);
     this.glass.draw(ctx);
@@ -183,6 +228,7 @@ export class SceneEngine {
     const o = this.weatherOpacity;
     this.clouds.opacity = this.rain.opacity = this.snow.opacity = this.glass.opacity = o;
     this.lightning.opacity = this.fog.opacity = o;
+    this.rainbow.opacity = this.hail.opacity = o;
   }
 
   /** The sun, moon and stars move smoothly to match the new weather and time of day. */
@@ -203,6 +249,10 @@ export class SceneEngine {
     this.moon.daylightTarget = p.isNight ? 0 : 1;
     this.moon.setView(m);
     this.stars.target = !p.isNight ? 0 : p.code <= 1 ? 1 : p.code === 2 ? 0.6 : 0;
+    this.rainbow.target = p.isNight ? 0 : clamp(p.rainbow ?? 0, 0, 1);
+    this.aurora.target = p.isNight && p.code <= 2 ? clamp(p.aurora ?? 0, 0, 1) * (p.code === 2 ? 0.6 : 1) : 0;
+    // Shimmer on hot, mostly sunny days: from 30 °C, strongest by 37 °C.
+    this.shimmer.target = !p.isNight && p.code <= 2 ? clamp((p.tempC - 29) / 8, 0, 1) : 0;
   }
 
   private configureWeather(p: SceneParams): void {
@@ -216,5 +266,6 @@ export class SceneEngine {
     this.glass.configure(rainLevel, p.isNight);
     this.lightning.configure(p.theme === 'thunder');
     this.fog.configure(p.theme === 'fog', p.isNight);
+    this.hail.configure(p.code === 99 ? 2 : p.code === 96 ? 1 : 0, p.windKmh);
   }
 }

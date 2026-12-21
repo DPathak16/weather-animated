@@ -1,3 +1,5 @@
+import { lang, t } from './i18n';
+
 /** Metric shows °C, km/h and km; imperial shows °F, mph and miles. */
 export type Units = 'metric' | 'imperial';
 
@@ -28,10 +30,17 @@ export function formatDistance(metres: number | null | undefined, units: Units):
 }
 
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+/** Spanish and French write west as O (oeste, ouest). */
+const COMPASS_O = COMPASS.map((p) => p.replace(/W/g, 'O'));
+/** Hindi names the eight main directions in full. */
+const COMPASS_HI = ['उत्तर', 'उत्तर-पूर्व', 'पूर्व', 'दक्षिण-पूर्व', 'दक्षिण', 'दक्षिण-पश्चिम', 'पश्चिम', 'उत्तर-पश्चिम'];
 
 /** The 16-point compass name for a direction in degrees: 0 → "N", 225 → "SW". */
 export function compassPoint(degrees: number): string {
-  return COMPASS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
+  const d = ((degrees % 360) + 360) % 360;
+  if (lang() === 'hi') return COMPASS_HI[Math.round(d / 45) % 8];
+  const i = Math.round(d / 22.5) % 16;
+  return lang() === 'en' ? COMPASS[i] : COMPASS_O[i];
 }
 
 export interface UvLevel {
@@ -41,24 +50,24 @@ export interface UvLevel {
 
 /** The WHO UV index bands. */
 export function uvLevel(uv: number): UvLevel {
-  if (uv < 3) return { label: 'Low', advice: 'No protection needed.' };
-  if (uv < 6) return { label: 'Moderate', advice: 'Sunscreen if you’re out for long.' };
-  if (uv < 8) return { label: 'High', advice: 'Sunscreen, hat and shade at midday.' };
-  if (uv < 11) return { label: 'Very high', advice: 'Avoid the midday sun.' };
-  return { label: 'Extreme', advice: 'Stay in the shade if you can.' };
+  if (uv < 3) return { label: 'Low', advice: t('No protection needed.') };
+  if (uv < 6) return { label: 'Moderate', advice: t('Sunscreen if you’re out for long.') };
+  if (uv < 8) return { label: 'High', advice: t('Sunscreen, hat and shade at midday.') };
+  if (uv < 11) return { label: 'Very high', advice: t('Avoid the midday sun.') };
+  return { label: 'Extreme', advice: t('Stay in the shade if you can.') };
 }
 
 export function humidityFeel(percent: number): string {
-  if (percent < 30) return 'Dry air';
-  if (percent < 60) return 'Comfortable';
-  if (percent < 80) return 'A bit humid';
-  return 'Very humid';
+  if (percent < 30) return t('Dry air');
+  if (percent < 60) return t('Comfortable');
+  if (percent < 80) return t('A bit humid');
+  return t('Very humid');
 }
 
 /** A short note on why "feels like" differs from the real temperature. */
 export function feelsLikeNote(actualC: number, feelsC: number): string {
   const diff = feelsC - actualC;
-  if (diff <= -2) return 'Wind makes it feel colder.';
-  if (diff >= 2) return 'Humidity makes it feel warmer.';
-  return 'Close to the actual temperature.';
+  if (diff <= -2) return t('Wind makes it feel colder.');
+  if (diff >= 2) return t('Humidity makes it feel warmer.');
+  return t('Close to the actual temperature.');
 }

@@ -31,6 +31,28 @@ export function soundMix(p: SceneParams): SoundMix {
   };
 }
 
+/** Which parts of the soundscape are switched on. */
+export interface SoundParts {
+  rain: boolean;
+  wind: boolean;
+  /** Birds by day; crickets and owls by night. */
+  wildlife: boolean;
+  thunder: boolean;
+}
+
+export const ALL_SOUNDS: SoundParts = { rain: true, wind: true, wildlife: true, thunder: true };
+
+/** The scene's mix with the parts that are switched off silenced. */
+export function filterMix(m: SoundMix, parts: SoundParts): SoundMix {
+  return {
+    rain: parts.rain ? m.rain : 0,
+    wind: parts.wind ? m.wind : 0,
+    birds: parts.wildlife ? m.birds : 0,
+    crickets: parts.wildlife ? m.crickets : 0,
+    owl: parts.wildlife ? m.owl : 0,
+  };
+}
+
 interface Cricket {
   gain: GainNode;
   /** Seconds between chirps. */
@@ -60,7 +82,11 @@ export class AmbientSoundService implements OnDestroy {
   private windTone?: BiquadFilterNode;
   private crickets: Cricket[] = [];
 
-  private mix: SoundMix = soundMix(DEFAULT_SCENE);
+  private sceneMix: SoundMix = soundMix(DEFAULT_SCENE);
+  private mix: SoundMix = this.sceneMix;
+  private parts: SoundParts = ALL_SOUNDS;
+  /** Overall loudness, 0 to 1. */
+  private volume = 1;
   private on = false;
   private schedulerId = 0;
   private nextBird = 0;
@@ -80,7 +106,7 @@ export class AmbientSoundService implements OnDestroy {
 
     const now = ctx.currentTime;
     this.master!.gain.cancelScheduledValues(now);
-    this.master!.gain.setTargetAtTime(0.8, now, 0.5);
+    this.master!.gain.setTargetAtTime(0.8 * this.volume, now, 0.5);
     this.nextBird = now + rand(1, 3);
     this.nextOwl = now + rand(4, 10);
     this.nextDrip = now;
@@ -108,14 +134,33 @@ export class AmbientSoundService implements OnDestroy {
   }
 
   setScene(p: SceneParams): void {
-    this.mix = soundMix(p);
+    this.sceneMix = soundMix(p);
+    this.mix = filterMix(this.sceneMix, this.parts);
     if (this.on) this.applyMix();
+  }
+
+  /** Overall loudness from 0 (silent) to 1. */
+  setVolume(volume: number): void {
+    this.volume = clamp(volume, 0, 1);
+    const ctx = this.ctx;
+    if (this.on && ctx && this.master) this.master.gain.setTargetAtTime(0.8 * this.volume, ctx.currentTime, 0.1);
+  }
+
+  /** Switches rain, wind, wildlife and thunder on or off. */
+  setParts(parts: SoundParts): void {
+    this.parts = { ...parts };
+    this.mix = filterMix(this.sceneMix, this.parts);
+    if (this.on) this.applyMix();
+  }
+
+  get currentMix(): SoundMix {
+    return this.mix;
   }
 
   /** A roll of thunder after a strike: sooner, louder and with a sharp crack when it's close. */
   thunder(nearness: number): void {
     const ctx = this.ctx;
-    if (!this.on || !ctx || !this.master || !this.brownNoise || !this.whiteNoise) return;
+    if (!this.on || !this.parts.thunder || !ctx || !this.master || !this.brownNoise || !this.whiteNoise) return;
     const start = ctx.currentTime + lerp(2.8, 0.25, nearness) + rand(0, 0.3);
     const loudness = lerp(0.35, 1, nearness);
 

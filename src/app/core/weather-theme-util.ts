@@ -1,3 +1,4 @@
+import { dateLocale, formatClock, formatHour, t } from './i18n';
 import { MoonView, STARS_ICON, moonAt, moonIcon } from './moon';
 import type { DayForecast, ForecastResponse, HourForecast, WeatherTheme } from './weather.models';
 
@@ -60,7 +61,7 @@ export function weatherLabel(code: number): string {
     96: 'Thunderstorm + hail',
     99: 'Thunderstorm + heavy hail',
   };
-  return map[code] ?? 'Unknown';
+  return t(map[code] ?? 'Unknown');
 }
 
 /** The animated Meteocons icon for a WMO weather code, by day or by night. */
@@ -99,26 +100,30 @@ function parseCalendarDate(isoDate: string): Date {
 
 /** "Today" for the first forecast day, then short weekday names such as "Sat". */
 export function dayName(isoDate: string, index: number): string {
-  if (index === 0) return 'Today';
-  return parseCalendarDate(isoDate).toLocaleDateString('en-US', { weekday: 'short' });
+  if (index === 0) return t('Today');
+  return weekdayShort(isoDate);
+}
+
+/** A short weekday such as "Sat" (or "sáb", "sam.", "शनि"). */
+export function weekdayShort(isoDate: string): string {
+  return parseCalendarDate(isoDate.slice(0, 10)).toLocaleDateString(dateLocale(), { weekday: 'short' });
 }
 
 /** A short date such as "Dec 20". */
 export function shortDate(isoDate: string): string {
-  return parseCalendarDate(isoDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return parseCalendarDate(isoDate).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
 }
 
 /** "7:47 AM" from a local time such as "2026-12-20T07:47", read as written (no time-zone shift). */
 export function clockTime(isoLocal: string | undefined): string {
   const match = /T(\d{2}):(\d{2})/.exec(isoLocal ?? '');
   if (!match) return '–';
-  const h = Number(match[1]);
-  return `${h % 12 || 12}:${match[2]} ${h < 12 ? 'AM' : 'PM'}`;
+  return formatClock(Number(match[1]), Number(match[2]));
 }
 
 /** "Sat, Dec 20" from a local time such as "2026-12-20T00:15". */
 export function longDate(isoLocal: string): string {
-  return parseCalendarDate(isoLocal.slice(0, 10)).toLocaleDateString('en-US', {
+  return parseCalendarDate(isoLocal.slice(0, 10)).toLocaleDateString(dateLocale(), {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -144,8 +149,7 @@ export function buildDays(daily: ForecastResponse['daily']): DayForecast[] {
 
 /** "3 PM" from a local time such as "2026-12-20T15:00". */
 export function hourLabel(isoLocal: string): string {
-  const hour = Number(isoLocal.slice(11, 13));
-  return `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
+  return formatHour(Number(isoLocal.slice(11, 13)));
 }
 
 /** Where the current hour sits in the hourly arrays (0 if it can't be found). */
@@ -157,14 +161,34 @@ export function currentHourIndex(f: ForecastResponse): number {
 
 /** The next 24 hours, starting with the current one. */
 export function buildHours(f: ForecastResponse, count = 24): HourForecast[] {
-  const start = currentHourIndex(f);
+  return hoursFrom(f, currentHourIndex(f), count, true);
+}
+
+/** Where a forecast day starts (its midnight) in the hourly arrays, or -1 if it isn't there. */
+export function dayStartIndex(f: ForecastResponse, day: number): number {
+  const date = f.daily.time[day];
+  return date ? f.hourly.time.findIndex((t) => t.startsWith(date)) : -1;
+}
+
+/** One forecast day's hours, from midnight to 11 PM. */
+export function buildDayHours(f: ForecastResponse, day: number): HourForecast[] {
+  const start = dayStartIndex(f, day);
+  return start < 0 ? [] : hoursFrom(f, start, 24, false);
+}
+
+/** "Monday, Dec 22" from a date such as "2026-12-22". */
+export function longDayName(isoDate: string): string {
+  return parseCalendarDate(isoDate).toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' });
+}
+
+function hoursFrom(f: ForecastResponse, start: number, count: number, firstIsNow: boolean): HourForecast[] {
   const h = f.hourly;
   return h.time.slice(start, start + count).map((time, j) => {
     const i = start + j;
     const code = h.weather_code[i];
     const isDay = h.is_day[i] !== 0;
     return {
-      label: j === 0 ? 'Now' : hourLabel(time),
+      label: j === 0 && firstIsNow ? t('Now') : hourLabel(time),
       code,
       icon: weatherIcon(code, isDay, code === 0 && !isDay ? moonAt(f, time) : null),
       tempC: h.temperature_2m[i],
