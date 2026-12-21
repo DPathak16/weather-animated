@@ -22,11 +22,18 @@ describe('hideSplash', () => {
     expect(doc.querySelector('app-root')).not.toBeNull();
   });
 
-  it('keeps it up for a moment if everything loads at once, so it never just flickers', () => {
-    hideSplash(doc, 100);
-    jasmine.clock().tick(SPLASH_MIN_MS - 150);
+  it('holds it for 6 seconds after someone lands, even if everything is ready sooner', () => {
+    expect(SPLASH_MIN_MS).toBe(6000);
+    hideSplash(doc, 300);
+    jasmine.clock().tick(5600);
     expect(splash()?.classList).not.toContain('splash-done');
-    jasmine.clock().tick(100);
+    jasmine.clock().tick(200);
+    expect(splash()?.classList).toContain('splash-done');
+  });
+
+  it('fades out straight away if loading took longer than that', () => {
+    hideSplash(doc, 9000);
+    jasmine.clock().tick(1);
     expect(splash()?.classList).toContain('splash-done');
   });
 

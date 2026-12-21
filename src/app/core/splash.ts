@@ -1,10 +1,14 @@
 /**
  * The loading screen is part of index.html, so it shows before the app's code arrives. The app
- * fades it out once it has something to show: the weather, the welcome screen, or an error.
+ * fades it out once it has something to show (the weather, the welcome screen, or an error), but
+ * never before it has been up for SPLASH_MIN_MS.
  */
 
-/** Keep it up at least this long after the page starts loading, so it never just flickers. */
-export const SPLASH_MIN_MS = 600;
+/**
+ * Keep it up this long after someone lands on the page, even if everything is ready sooner, so
+ * every visit opens with it. If loading takes longer, it stays until the app is ready.
+ */
+export const SPLASH_MIN_MS = 6000;
 /** How long its fade-out takes (matches the transition in index.html), plus a little to spare. */
 const FADE_MS = 700;
 

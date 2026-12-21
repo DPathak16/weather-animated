@@ -17,8 +17,8 @@
   <meta name="apple-mobile-web-app-title" content="My Weather">
   <!--
     The loading screen. It's part of the page itself, so it shows the moment the page arrives,
-    before the app's code has downloaded; the app fades it out once the weather is on screen
-    (see src/app/core/splash.ts).
+    before the app's code has downloaded. It stays up for 6 seconds, or longer if the weather
+    takes longer, then the app fades it out (see src/app/core/splash.ts).
   -->
   <style>
     #splash {
@@ -250,8 +250,10 @@
       document.getElementById('splash-reload').textContent = t[3];
       // On a slow connection, say so; if the app still hasn't started, offer to try again.
       setTimeout(function () {
+        // Only if the app isn't ready yet: it may already be done and just holding the screen.
+        var splash = document.getElementById('splash');
         var slow = document.getElementById('splash-slow');
-        if (slow) slow.textContent = t[2];
+        if (slow && splash && !splash.dataset.leaving) slow.textContent = t[2];
       }, 8000);
       setTimeout(function () {
         var reload = document.getElementById('splash-reload');
