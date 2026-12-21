@@ -516,21 +516,74 @@ describe('AppComponent', () => {
     expect(document.title).toBe('33° Toronto · What Is My Weather');
   });
 
-  it('makes a picture of the weather to share, or saves it', async () => {
-    create();
-    loadToronto(0, 1);
-    // No share sheet here: it falls back to saving the picture.
-    const nav = navigator as Navigator & { canShare?: unknown };
-    const canShare = spyOn(nav as { canShare: () => boolean }, 'canShare' as never).and.returnValue(false as never);
-    const clicks: string[] = [];
-    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
-      clicks.push(this.download);
+  describe('share', () => {
+    /**
+     * Stands in for the browser's share sheet. Chrome has one on Mac and Windows but not
+     * on Linux (where GitHub runs these tests), so the tests bring their own either way.
+     */
+    function fakeShareSheet(canShare: boolean, share: (d: ShareData) => Promise<void>) {
+      const calls = { canShare: 0, shared: [] as ShareData[] };
+      Object.defineProperty(navigator, 'canShare', {
+        configurable: true,
+        value: () => (calls.canShare++, canShare),
+      });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: (d: ShareData) => (calls.shared.push(d), share(d)),
+      });
+      return calls;
+    }
+
+    afterEach(() => {
+      // Back to the browser's own (or none).
+      delete (navigator as unknown as Record<string, unknown>)['canShare'];
+      delete (navigator as unknown as Record<string, unknown>)['share'];
     });
-    await app.shareWeather();
-    fixture.detectChanges();
-    expect(canShare).toHaveBeenCalled();
-    expect(clicks).toEqual(['weather-toronto.png']);
-    expect(el().textContent).toContain('Picture saved');
+
+    function watchDownloads() {
+      const clicks: string[] = [];
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        clicks.push(this.download);
+      });
+      return clicks;
+    }
+
+    it('saves the picture where there’s no share sheet', async () => {
+      create();
+      loadToronto(0, 1);
+      const calls = fakeShareSheet(false, () => Promise.resolve());
+      const clicks = watchDownloads();
+      await app.shareWeather();
+      fixture.detectChanges();
+      expect(calls.canShare).toBe(1);
+      expect(calls.shared).toEqual([]);
+      expect(clicks).toEqual(['weather-toronto.png']);
+      expect(el().textContent).toContain('Picture saved');
+    });
+
+    it('opens the share sheet with the picture where there is one', async () => {
+      create();
+      loadToronto(0, 1);
+      const calls = fakeShareSheet(true, () => Promise.resolve());
+      const clicks = watchDownloads();
+      await app.shareWeather();
+      fixture.detectChanges();
+      expect(calls.shared.length).toBe(1);
+      const sent = calls.shared[0];
+      expect(sent.files!.map((f) => f.name)).toEqual(['weather-toronto.png']);
+      expect(sent.text).toContain('Toronto');
+      expect(clicks).toEqual([]);
+      expect(el().textContent).toContain('Shared');
+    });
+
+    it('does nothing more if you close the share sheet', async () => {
+      create();
+      loadToronto(0, 1);
+      fakeShareSheet(true, () => Promise.reject(new DOMException('closed', 'AbortError')));
+      const clicks = watchDownloads();
+      await app.shareWeather();
+      expect(clicks).toEqual([]);
+    });
   });
 
   it('compares the city with another one', () => {
