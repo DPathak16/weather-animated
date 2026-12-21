@@ -2,7 +2,7 @@ import { MoonView, moonView } from '../core/moon';
 import type { ForecastResponse, WeatherTheme } from '../core/weather.models';
 import { soundMix } from './ambient-sound.service';
 import { Moon, Sun } from './celestial';
-import { CUMULUS, CloudStyle, Clouds, deckSprite, heapSprite } from './clouds';
+import { CUMULUS, CloudStyle, Clouds, deckSprite, heapPuffs, heapSprite } from './clouds';
 import { SceneEngine } from './scene-engine';
 import { DEFAULT_SCENE, addMinutes, cloudCover, precipitationLevel, sceneParamsAt, sceneParamsFrom, skyArc, timelapseScene, timelapseTime } from './scene-params';
 import { SceneParams } from './scene-types';
@@ -526,6 +526,24 @@ describe('clouds', () => {
     }
   });
 
+  it('builds each cumulus as one heap, never towers standing apart', () => {
+    const tall = { ...CUMULUS, body: 2, climb: 1.45, aspect: 0.85 };
+    for (let k = 0; k < 50; k++) {
+      for (const shape of [CUMULUS, tall]) {
+        const W = 300;
+        const { body } = heapPuffs(W, W * shape.aspect, shape);
+        for (let i = 1; i < body.length; i++) {
+          const [a, b] = [body[i - 1], body[i]];
+          // Neighbouring masses overlap well, not just touch.
+          expect(Math.abs(b.x - a.x)).toBeLessThan((a.r + b.r) * 0.75);
+        }
+        // And the heap stays clear of the sprite's sides, leaving room for its soft edge.
+        expect(Math.min(...body.map((p) => p.x - p.r))).toBeGreaterThan(0);
+        expect(Math.max(...body.map((p) => p.x + p.r))).toBeLessThan(W);
+      }
+    }
+  });
+
   it('lights a cumulus on the side the sun is on', () => {
     const tilt = (sunSide: number) => {
       let sum = 0;
@@ -548,6 +566,35 @@ describe('clouds', () => {
     }
     expect(seam / h).toBeLessThan(2);
     expect(seam).toBeLessThan(across);
+  });
+
+  it('lines the drifting overcast layer up on whole screen pixels, so its copies meet without a line', () => {
+    const clouds = new Clouds();
+    clouds.resize(375, 812);
+    clouds.configure(1, day, 10);
+    const canvas = document.createElement('canvas');
+    const g = canvas.getContext('2d')!;
+    let calls: number[][] = [];
+    spyOn(g, 'drawImage').and.callFake(((...args: number[]) => calls.push(args.slice(1))) as never);
+    // A screen with 1.5 or 2 pixels per point, shifted by the depth effect, with the layer
+    // drifted part-way through a pixel. (Copies meeting part-way through a pixel each cover
+    // it only partly, so the sky shows through as a faint line in a real browser.)
+    for (const [scale, shift, drift] of [[2, 0.5, 100.3], [1.5, 0.2, 41.7], [2, 0, 7.25]]) {
+      g.setTransform(scale, 0, 0, scale, shift, 0);
+      (clouds as unknown as { deckX: number }).deckX = drift;
+      calls = [];
+      clouds.draw(g);
+      // The first three are the layer's copies: x, y, width, height.
+      const copies = calls.slice(0, 3);
+      expect(copies.length).toBe(3);
+      for (const [x, , w] of copies) {
+        const left = x * scale + shift;
+        expect(Math.abs(left - Math.round(left))).withContext(`left edge at ${left}`).toBeLessThan(1e-6);
+        expect(Math.abs(w * scale - Math.round(w * scale))).toBeLessThan(1e-6);
+      }
+      // Each copy starts exactly where the one before ends.
+      for (let k = 1; k < 3; k++) expect(copies[k][0]).toBeCloseTo(copies[k - 1][0] + copies[k - 1][2], 9);
+    }
   });
 
   function coverage(cover: number): { top: number; all: number } {

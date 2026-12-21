@@ -74,7 +74,7 @@ function fbm(x: number, y: number, octaves: number, period = N): number {
 
 // ─── Heaped clouds: cumulus, and the flatter stratocumulus of grey days ──────
 
-interface Puff {
+export interface Puff {
   x: number;
   y: number;
   /** How far it bulges out towards you: billows aren't all in one flat plane. */
@@ -117,16 +117,23 @@ export const CUMULUS: HeapShape = {
  * The billows that make up a cloud, grown the way cumulus build: big masses on a level base,
  * each sprouting smaller billows up and outwards, and those smaller ones again.
  */
-function heapPuffs(W: number, H: number, s: HeapShape): Puff[] {
+export function heapPuffs(W: number, H: number, s: HeapShape): { body: Puff[]; all: Puff[] } {
   const base = H * s.base;
   const n = s.body + Math.floor(rand(0, 3));
-  const body: Puff[] = [];
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n;
-    // Biggest in the middle, so it rises to a crown.
-    const r = W * rand(s.bodyR[0], s.bodyR[1]) * (1 - Math.abs(t - 0.5) * 1.1);
-    body.push({ x: W * lerp(0.2, 0.8, t) + rand(-0.03, 0.03) * W, y: base - r * rand(0.5, 0.75), z: r * rand(-0.3, 0.3), r });
-  }
+  // Biggest in the middle, so it rises to a crown.
+  const radii = Array.from({ length: n }, (_, i) => W * rand(s.bodyR[0], s.bodyR[1]) * (1 - Math.abs((i + 0.5) / n - 0.5) * 1.1));
+  // Each mass overlaps the next, so the cloud is one heap rather than towers standing apart.
+  const offsets = [0];
+  for (let i = 1; i < n; i++) offsets.push(offsets[i - 1] + (radii[i - 1] + radii[i]) * rand(0.55, 0.7));
+  const span = offsets[n - 1];
+  const fit = Math.min(1, (W * 0.6) / Math.max(span, 1));
+  const start = W / 2 - (span * fit) / 2;
+  const body: Puff[] = radii.map((r, i) => ({
+    x: start + offsets[i] * fit,
+    y: base - r * rand(0.5, 0.75),
+    z: r * rand(-0.3, 0.3),
+    r,
+  }));
   const all = [...body];
   let gen = body;
   for (let g = 0; g < s.gens; g++) {
@@ -159,7 +166,7 @@ function heapPuffs(W: number, H: number, s: HeapShape): Puff[] {
     const r = W * 0.06 * rand(0.8, 1.2);
     all.push({ x: lerp(left, right, i / m), y: base - r * 0.6, z: -r * 0.3, r });
   }
-  return all;
+  return { body, all };
 }
 
 /**
@@ -236,7 +243,7 @@ export function heapSprite(W: number, H: number, style: CloudStyle, shape: HeapS
   const gw = Math.ceil(W / cell);
   const gh = Math.ceil(H / cell);
   const s = new Surface(gw, gh, cell);
-  for (const p of heapPuffs(W, H, shape)) s.puff(p);
+  for (const p of heapPuffs(W, H, shape).all) s.puff(p);
 
   const base = H * shape.base;
   const ox = rand(0, 200);
@@ -556,10 +563,16 @@ export class Clouds {
     if (this.opacity < 0.01) return;
     if (this.deck) {
       ctx.globalAlpha = this.deckAlpha * this.opacity;
-      // Three copies side by side, so the depth effect's lean never shows an edge.
-      const dw = this.w;
+      // Three copies side by side, so the depth effect's lean never shows an edge. They're
+      // lined up on whole screen pixels: copies meeting part-way through a pixel would each
+      // cover it only partly, leaving a faint line where the sky shows through.
+      // (The depth effect may have shifted the canvas by part of a pixel, too.)
+      const { a, e } = ctx.getTransform();
+      const px = Math.abs(a) || 1;
+      const dw = Math.round(this.w * px) / px;
+      const x = (Math.round(this.deckX * px + e) - e) / px;
       const dh = this.h * DECK_HEIGHT;
-      for (let k = -1; k <= 1; k++) ctx.drawImage(this.deck, this.deckX + k * dw, -24, dw, dh + 24);
+      for (let k = -1; k <= 1; k++) ctx.drawImage(this.deck, x + k * dw, -24, dw, dh + 24);
     }
     for (const c of this.clouds) {
       ctx.globalAlpha = c.alpha * this.opacity;
