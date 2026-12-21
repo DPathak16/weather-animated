@@ -16,6 +16,13 @@ const FREEZING = [56, 57, 66, 67];
 /** How much sunrise or sunset colours the clouds by day. */
 const cloudGlow = (p: SceneParams): number => (p.isNight ? 0 : horizonGlow(p.arc, 0.12));
 
+/** Which side of the sky the sun is on, -1 left to 1 right, so clouds are lit from there. */
+function sunSide(p: SceneParams): number {
+  if (p.isNight) return 0;
+  const across = p.mirrored ? 1 - p.arc : p.arc;
+  return clamp((across - 0.5) * 2, -1, 1);
+}
+
 function cloudStyle(p: SceneParams): CloudStyle {
   if (p.isNight) {
     return p.theme === 'night'
@@ -33,6 +40,7 @@ function cloudStyle(p: SceneParams): CloudStyle {
   return {
     light: mixRgb(style.light, hex('#ffc9a3'), glow),
     shadow: mixRgb(style.shadow, hex('#8a5a78'), glow),
+    sunSide: sunSide(p),
   };
 }
 
@@ -260,7 +268,10 @@ export class SceneEngine {
     const snowing = p.theme === 'snow';
     const freezing = FREEZING.includes(p.code);
     const rainLevel = snowing ? 0 : level;
-    this.clouds.configure(cloudCover(p.code), cloudStyle(p), p.windKmh);
+    this.clouds.configure(cloudCover(p.code), cloudStyle(p), p.windKmh, {
+      fog: p.theme === 'fog',
+      wet: p.theme === 'rain' || p.theme === 'snow' || p.theme === 'thunder',
+    });
     this.rain.configure(rainLevel, p.windKmh, p.isNight);
     this.snow.configure(snowing ? Math.max(level, 1) : freezing ? 1 : 0, p.windKmh, p.isNight, freezing);
     this.glass.configure(rainLevel, p.isNight);

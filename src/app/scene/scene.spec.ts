@@ -2,6 +2,7 @@ import { MoonView, moonView } from '../core/moon';
 import type { ForecastResponse, WeatherTheme } from '../core/weather.models';
 import { soundMix } from './ambient-sound.service';
 import { Moon, Sun } from './celestial';
+import { CUMULUS, CloudStyle, Clouds, deckSprite, heapSprite } from './clouds';
 import { SceneEngine } from './scene-engine';
 import { DEFAULT_SCENE, addMinutes, cloudCover, precipitationLevel, sceneParamsAt, sceneParamsFrom, skyArc, timelapseScene, timelapseTime } from './scene-params';
 import { SceneParams } from './scene-types';
@@ -461,5 +462,118 @@ describe('rainbows, northern lights, heat shimmer and hail', () => {
     expect((engine as unknown as { tilt: { x: number } }).tilt.x).toBeGreaterThan(0.9);
     engine.snap();
     expect((engine as unknown as { tilt: { x: number } }).tilt.x).toBe(0);
+  });
+});
+
+describe('clouds', () => {
+  const day: CloudStyle = { light: [255, 255, 255], shadow: [184, 198, 216] };
+
+  function pixels(c: HTMLCanvasElement): { w: number; h: number; d: Uint8ClampedArray } {
+    const g = c.getContext('2d')!;
+    return { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data };
+  }
+
+  const lum = (d: Uint8ClampedArray, o: number) => 0.3 * d[o] + 0.59 * d[o + 1] + 0.11 * d[o + 2];
+
+  /** Average brightness of the solid parts of a sprite inside a box (fractions of its size). */
+  function brightness(c: HTMLCanvasElement, x0: number, x1: number, y0: number, y1: number): number {
+    const { w, h, d } = pixels(c);
+    let sum = 0;
+    let n = 0;
+    for (let j = Math.floor(y0 * h); j < y1 * h; j++) {
+      for (let i = Math.floor(x0 * w); i < x1 * w; i++) {
+        const o = (j * w + i) * 4;
+        if (d[o + 3] < 200) continue;
+        sum += lum(d, o);
+        n++;
+      }
+    }
+    return sum / n;
+  }
+
+  const cumulus = (sunSide?: number) =>
+    heapSprite(400, 400 * CUMULUS.aspect, { ...day, sunSide }, CUMULUS);
+
+  it('lights a cumulus from above, with a darker base', () => {
+    for (let k = 0; k < 3; k++) {
+      const c = cumulus();
+      expect(brightness(c, 0, 1, 0, 0.45)).toBeGreaterThan(brightness(c, 0, 1, 0.75, 1) + 10);
+    }
+  });
+
+  it('gives a cumulus a level base under an uneven, heaped top', () => {
+    for (let k = 0; k < 3; k++) {
+      const { w, h, d } = pixels(cumulus());
+      const tops: number[] = [];
+      const bottoms: number[] = [];
+      for (let i = Math.floor(w * 0.3); i < w * 0.7; i++) {
+        let top = -1;
+        let bottom = -1;
+        for (let j = 0; j < h; j++) {
+          if (d[(j * w + i) * 4 + 3] > 128) {
+            if (top < 0) top = j;
+            bottom = j;
+          }
+        }
+        if (top >= 0) {
+          tops.push(top);
+          bottoms.push(bottom);
+        }
+      }
+      const spread = (a: number[]) => (Math.max(...a) - Math.min(...a)) / h;
+      expect(spread(bottoms)).toBeLessThan(0.06);
+      expect(spread(tops)).toBeGreaterThan(spread(bottoms));
+    }
+  });
+
+  it('lights a cumulus on the side the sun is on', () => {
+    const tilt = (sunSide: number) => {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) {
+        const c = cumulus(sunSide);
+        sum += brightness(c, 0, 0.4, 0, 1) - brightness(c, 0.6, 1, 0, 1);
+      }
+      return sum / 4;
+    };
+    expect(tilt(-1)).toBeGreaterThan(tilt(1) + 5);
+  });
+
+  it('joins an overcast layer up seamlessly where it wraps around', () => {
+    const { w, h, d } = pixels(deckSprite(1200, 700, day));
+    let seam = 0;
+    let across = 0;
+    for (let j = 0; j < h; j++) {
+      seam += Math.abs(d[j * w * 4 + 3] - d[(j * w + w - 1) * 4 + 3]);
+      across += Math.abs(d[j * w * 4 + 3] - d[(j * w + (w >> 1)) * 4 + 3]);
+    }
+    expect(seam / h).toBeLessThan(2);
+    expect(seam).toBeLessThan(across);
+  });
+
+  function coverage(cover: number): { top: number; all: number } {
+    const clouds = new Clouds();
+    clouds.resize(800, 600);
+    clouds.configure(cover, day, 10);
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 600;
+    const g = canvas.getContext('2d')!;
+    clouds.draw(g);
+    const d = g.getImageData(0, 0, 800, 600).data;
+    let top = 0;
+    let all = 0;
+    for (let j = 0; j < 600; j++) {
+      for (let i = 0; i < 800; i++) {
+        const a = d[(j * 800 + i) * 4 + 3];
+        all += a;
+        if (j < 60) top += a;
+      }
+    }
+    return { top: top / (800 * 60 * 255), all: all / (800 * 600 * 255) };
+  }
+
+  it('closes the sky over when it is overcast, and leaves it mostly clear on a fair day', () => {
+    expect(coverage(1).top).toBeGreaterThan(0.9);
+    expect(coverage(0.1).all).toBeLessThan(0.1);
   });
 });
