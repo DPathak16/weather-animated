@@ -15,8 +15,250 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="My Weather">
+  <!--
+    The loading screen. It's part of the page itself, so it shows the moment the page arrives,
+    before the app's code has downloaded; the app fades it out once the weather is on screen
+    (see src/app/core/splash.ts).
+  -->
+  <style>
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(60% 45% at 50% 38%, rgba(96, 142, 230, 0.35), transparent 70%),
+        linear-gradient(180deg, #0c1024 0%, #15204a 45%, #2b4486 100%);
+      color: #fff;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: opacity 0.6s ease, visibility 0.6s;
+    }
+    #splash.splash-done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    /* A few faint stars, twinkling. */
+    #splash::before,
+    #splash::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2px;
+      height: 2px;
+      border-radius: 50%;
+      background: transparent;
+      animation: splash-twinkle 4s ease-in-out infinite alternate;
+    }
+    #splash::before {
+      box-shadow: 12vw 14vh #fff, 27vw 31vh rgba(255,255,255,.7), 44vw 9vh rgba(255,255,255,.8), 71vw 18vh #fff,
+        86vw 34vh rgba(255,255,255,.6), 62vw 41vh rgba(255,255,255,.5), 8vw 46vh rgba(255,255,255,.5), 93vw 8vh rgba(255,255,255,.8);
+    }
+    #splash::after {
+      box-shadow: 19vw 24vh rgba(255,255,255,.6), 36vw 17vh #fff, 55vw 27vh rgba(255,255,255,.6), 79vw 7vh rgba(255,255,255,.7),
+        90vw 22vh #fff, 4vw 28vh rgba(255,255,255,.7), 49vw 38vh rgba(255,255,255,.4), 66vw 5vh rgba(255,255,255,.6);
+      animation-delay: -2s;
+    }
+    .splash-inner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+      transition: transform 0.6s ease;
+    }
+    #splash.splash-done .splash-inner {
+      transform: scale(1.04);
+    }
+    .splash-logo {
+      width: 136px;
+      height: 136px;
+      overflow: visible;
+      animation: splash-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .splash-glow {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: splash-glow 3.2s ease-in-out infinite alternate;
+    }
+    .splash-cloud {
+      animation: splash-drift 5s ease-in-out infinite alternate;
+    }
+    .splash-cloud-back {
+      animation: splash-drift 7s ease-in-out infinite alternate-reverse;
+    }
+    .splash-title {
+      margin: 18px 0 0;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.25);
+      animation: splash-rise 0.7s 0.08s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .splash-message {
+      min-height: 1.5em;
+      margin: 8px 0 0;
+      font-size: 15px;
+      color: rgba(255, 255, 255, 0.78);
+      animation: splash-rise 0.7s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .splash-bar {
+      position: relative;
+      width: 168px;
+      height: 3px;
+      margin: 22px auto 0;
+      overflow: hidden;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.14);
+      animation: splash-rise 0.7s 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .splash-bar::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 40%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, transparent, #fde68a, #fff, transparent);
+      animation: splash-sweep 1.4s ease-in-out infinite;
+    }
+    .splash-slow {
+      max-width: 280px;
+      margin: 16px auto 0;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.65);
+    }
+    .splash-slow:empty {
+      margin: 0;
+    }
+    .splash-reload {
+      margin-top: 12px;
+      padding: 8px 18px;
+      border: 0;
+      border-radius: 999px;
+      background: #fff;
+      color: #0f172a;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .splash-reload:focus-visible {
+      outline: 2px solid #fde68a;
+      outline-offset: 3px;
+    }
+    @keyframes splash-rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes splash-glow {
+      from { opacity: 0.55; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1.08); }
+    }
+    @keyframes splash-drift {
+      from { transform: translateX(-5px); }
+      to { transform: translateX(5px); }
+    }
+    @keyframes splash-sweep {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(250%); }
+    }
+    @keyframes splash-twinkle {
+      from { opacity: 0.35; }
+      to { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash,
+      #splash *,
+      #splash::before,
+      #splash::after,
+      #splash .splash-bar::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      /* A bar that doesn't move would look stuck; the message says it's loading. */
+      .splash-bar {
+        display: none;
+      }
+    }
+  </style>
 </head>
 <body>
+  <div id="splash">
+    <div class="splash-inner">
+      <svg class="splash-logo" viewBox="0 0 128 128" aria-hidden="true">
+        <defs>
+          <radialGradient id="splash-sun" cx="0.42" cy="0.4" r="0.65">
+            <stop offset="0" stop-color="#fffbe6"/>
+            <stop offset="0.55" stop-color="#fcd34d"/>
+            <stop offset="1" stop-color="#f59e0b"/>
+          </radialGradient>
+          <radialGradient id="splash-sun-glow">
+            <stop offset="0.4" stop-color="#fde68a" stop-opacity="0.6"/>
+            <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="splash-cloud-fill" gradientUnits="userSpaceOnUse" x1="0" y1="44" x2="0" y2="104">
+            <stop offset="0" stop-color="#ffffff"/>
+            <stop offset="1" stop-color="#d4e1fb"/>
+          </linearGradient>
+        </defs>
+        <circle class="splash-glow" cx="82" cy="46" r="44" fill="url(#splash-sun-glow)"/>
+        <circle cx="82" cy="46" r="25" fill="url(#splash-sun)"/>
+        <g class="splash-cloud-back" fill="#c7d6f5" opacity="0.55">
+          <circle cx="24" cy="60" r="11"/>
+          <circle cx="38" cy="53" r="14"/>
+          <rect x="24" y="58" width="28" height="13" rx="6.5"/>
+        </g>
+        <g class="splash-cloud" fill="url(#splash-cloud-fill)">
+          <circle cx="42" cy="80" r="20"/>
+          <circle cx="68" cy="66" r="26"/>
+          <circle cx="92" cy="82" r="18"/>
+          <rect x="42" y="74" width="50" height="26" rx="13"/>
+        </g>
+      </svg>
+      <p class="splash-title">What Is My Weather</p>
+      <p class="splash-message" id="splash-message" role="status">Checking the sky…</p>
+      <div class="splash-bar" aria-hidden="true"></div>
+      <p class="splash-slow" id="splash-slow" role="status"></p>
+      <button class="splash-reload" id="splash-reload" type="button" hidden onclick="location.reload()">Reload</button>
+    </div>
+  </div>
+  <script>
+    // Speak the visitor's language, and name the city that's about to load.
+    (function () {
+      var text = {
+        en: ['Checking the sky…', 'Checking the sky over {city}…', 'Still loading. Your connection may be slow.', 'Reload'],
+        es: ['Mirando el cielo…', 'Mirando el cielo sobre {city}…', 'Sigue cargando. Puede que tu conexión sea lenta.', 'Recargar'],
+        fr: ['On regarde le ciel…', 'On regarde le ciel au-dessus de {city}…', 'Chargement en cours. Votre connexion est peut-être lente.', 'Recharger'],
+        hi: ['आसमान देख रहे हैं…', '{city} का आसमान देख रहे हैं…', 'अभी भी लोड हो रहा है। शायद आपका कनेक्शन धीमा है।', 'फिर से लोड करें']
+      };
+      function saved(key) {
+        try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+      }
+      var lang = saved('wa.lang');
+      if (!text[lang]) lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+      if (!text[lang]) lang = 'en';
+      var t = text[lang];
+      document.documentElement.lang = lang;
+      var recents = saved('wa.recents');
+      var city = recents && recents[0] && typeof recents[0].name === 'string' ? recents[0].name : '';
+      document.getElementById('splash-message').textContent = city ? t[1].replace('{city}', city) : t[0];
+      document.getElementById('splash-reload').textContent = t[3];
+      // On a slow connection, say so; if the app still hasn't started, offer to try again.
+      setTimeout(function () {
+        var slow = document.getElementById('splash-slow');
+        if (slow) slow.textContent = t[2];
+      }, 8000);
+      setTimeout(function () {
+        var reload = document.getElementById('splash-reload');
+        if (reload && !document.querySelector('app-root header')) reload.hidden = false;
+      }, 20000);
+    })();
+  </script>
   <app-root></app-root>
 </body>
 </html>
