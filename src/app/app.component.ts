@@ -14,6 +14,7 @@ import { LANGS, Lang, TrPipe, dateLocale, formatClock, formatHour, loadLang, set
 import { localIso } from './core/almanac';
 import { KpEntry, auroraStrength, kpAt } from './core/aurora';
 import { POPULAR_PLACES_LIST } from './core/places';
+import { hideSplash } from './core/splash';
 import { drawShareCard } from './core/share-card';
 import { CompareComponent } from './features/compare.component';
 import { Insight, Sparkline, SunInfo, precipInsight, sparkline, sunInfo, tempColor } from './core/insights';
@@ -220,6 +221,8 @@ export class AppComponent implements OnDestroy {
     // Pick up where the last visit left off.
     const last = this.settings.recents()[0];
     if (last) this.choose(last);
+    // Otherwise the welcome screen is ready: it's drawn long before the loading screen's fade ends.
+    else hideSplash();
     this.refreshFavorites();
   }
 
@@ -459,9 +462,11 @@ export class AppComponent implements OnDestroy {
             temp: this.t(data.current.temperature_2m, true),
           });
           this.loading = false;
+          hideSplash();
         },
         error: () => {
           this.loading = false;
+          hideSplash();
           if (!quiet) {
             this.error = this.offline
               ? tr('You’re offline, and this place isn’t saved on this device yet.')

@@ -164,6 +164,48 @@ describe('AppComponent', () => {
     airReq().flush(makeAirQuality());
   });
 
+  describe('the loading screen', () => {
+    let splash: HTMLElement;
+
+    beforeEach(() => {
+      splash = document.createElement('div');
+      splash.id = 'splash';
+      document.body.appendChild(splash);
+    });
+
+    afterEach(() => splash.remove());
+
+    const leaving = () => splash.dataset['leaving'] === '1';
+
+    it('stays up while the last city loads, and fades out once its weather is in', () => {
+      localStorage.setItem('wa.recents', JSON.stringify([TORONTO]));
+      create();
+      fixture.detectChanges();
+      expect(leaving()).toBeFalse();
+      forecastReq().flush(makeForecast());
+      airReq().flush(makeAirQuality());
+      fixture.detectChanges();
+      expect(leaving()).toBeTrue();
+    });
+
+    it('fades out as soon as the welcome screen is drawn on a first visit', () => {
+      create();
+      fixture.detectChanges();
+      expect(leaving()).toBeTrue();
+    });
+
+    it('fades out to show the message if the weather fails to load', () => {
+      localStorage.setItem('wa.recents', JSON.stringify([TORONTO]));
+      create();
+      fixture.detectChanges();
+      forecastReq().flush('down', { status: 503, statusText: 'Unavailable' });
+      airReq().flush(makeAirQuality());
+      fixture.detectChanges();
+      expect(leaving()).toBeTrue();
+      expect(el().querySelector('[role="alert"]')?.textContent).toContain('Couldn’t load the weather');
+    });
+  });
+
   it('shows a message when the weather fails to load', () => {
     create();
     app.choose(TORONTO);
