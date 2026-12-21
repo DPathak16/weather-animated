@@ -2,6 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 import { ALL_SOUNDS, SoundParts } from '../scene/ambient-sound.service';
 import { Lang, browserLang, isLang } from './i18n';
+import { cityFor } from './seo';
 import { Units } from './units';
 import { Suggestion } from './weather.models';
 
@@ -36,8 +37,16 @@ function write(key: string, value: unknown): void {
   }
 }
 
-export const samePlace = (a: Suggestion, b: Suggestion) =>
-  Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01;
+/**
+ * Whether two places are the same: at the same spot, with the same ID, or the same city from the
+ * list of cities (a city saved from a search can sit a few kilometres from the list's).
+ */
+export function samePlace(a: Suggestion, b: Suggestion): boolean {
+  if (Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01) return true;
+  if (a.id != null && a.id === b.id) return true;
+  const city = cityFor(a);
+  return !!city && city === cityFor(b);
+}
 
 /** Preferences kept in the browser between visits: units, recent places and saved cities. */
 @Injectable({ providedIn: 'root' })

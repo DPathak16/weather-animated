@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/weather-animated/browser",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [{ "source": "/weather/:slug(.+-\\d+)", "destination": "/weather/place" }]
+}

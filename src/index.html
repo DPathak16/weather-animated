@@ -2,10 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>What Is My Weather</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Current weather and a 7-day forecast for any city, on an animated background that matches the sky.">
+  <!--
+    Search and link-preview tags, written by scripts/seo-pages.mjs from src/seo/site.json. Each city
+    page gets its own copy; run `node scripts/seo-pages.mjs --update-index` after editing site.json.
+  -->
+  <!-- seo:start -->
+  <title>What Is My Weather · Live weather with an animated sky</title>
+  <meta name="description" content="Live weather for any city: hourly and 7-day forecasts, air quality, sunrise, sunset and the moon, on an animated sky that matches the weather.">
+  <link rel="canonical" href="https://weather-animated.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="What Is My Weather">
+  <meta property="og:title" content="What Is My Weather · Live weather with an animated sky">
+  <meta property="og:description" content="Live weather for any city: hourly and 7-day forecasts, air quality, sunrise, sunset and the moon, on an animated sky that matches the weather.">
+  <meta property="og:url" content="https://weather-animated.vercel.app/">
+  <meta property="og:image" content="https://weather-animated.vercel.app/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="What Is My Weather: a sun and a cloud on a twilight sky">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://weather-animated.vercel.app/#website","url":"https://weather-animated.vercel.app/","name":"What Is My Weather","description":"Live weather for any city: hourly and 7-day forecasts, air quality, sunrise, sunset and the moon, on an animated sky that matches the weather.","inLanguage":"en"},{"@type":"WebApplication","@id":"https://weather-animated.vercel.app/#app","name":"What Is My Weather","url":"https://weather-animated.vercel.app/","description":"Live weather for any city: hourly and 7-day forecasts, air quality, sunrise, sunset and the moon, on an animated sky that matches the weather.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://weather-animated.vercel.app/og-image.jpg","inLanguage":["en","es","fr","hi"]}]}</script>
+  <!-- seo:end -->
   <meta name="theme-color" content="#0c1024">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -171,6 +189,47 @@
       from { opacity: 0.35; }
       to { opacity: 1; }
     }
+    /* What a city page says before the app starts, for search engines and browsers without JavaScript. */
+    .seo-static {
+      max-width: 40rem;
+      margin: 0 auto;
+      padding: 3rem 1.5rem;
+      color: #fff;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.5;
+    }
+    .seo-static h1 {
+      margin: 0 0 0.75rem;
+      font-size: 1.875rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .seo-static h2 {
+      margin: 2rem 0 0.5rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.7);
+    }
+    .seo-static p {
+      margin: 0 0 0.75rem;
+      color: rgba(255, 255, 255, 0.85);
+    }
+    .seo-static a {
+      color: #bfdbfe;
+    }
+    .seo-static ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .seo-static > p:last-child {
+      margin-top: 2rem;
+    }
     @media (prefers-reduced-motion: reduce) {
       #splash,
       #splash *,
@@ -186,6 +245,8 @@
       }
     }
   </style>
+  <!-- Without JavaScript the app can't start, so show the page's own text instead of the loading screen. -->
+  <noscript><style>#splash { display: none; }</style></noscript>
 </head>
 <body>
   <div id="splash">
@@ -244,8 +305,12 @@
       if (!text[lang]) lang = 'en';
       var t = text[lang];
       document.documentElement.lang = lang;
+      // A city's page names its city; the home page names the city it's about to reopen.
       var recents = saved('wa.recents');
-      var city = recents && recents[0] && typeof recents[0].name === 'string' ? recents[0].name : '';
+      var city = document.getElementById('splash').getAttribute('data-city') || '';
+      if (!city && location.pathname.indexOf('/weather/') !== 0) {
+        city = recents && recents[0] && typeof recents[0].name === 'string' ? recents[0].name : '';
+      }
       document.getElementById('splash-message').textContent = city ? t[1].replace('{city}', city) : t[0];
       document.getElementById('splash-reload').textContent = t[3];
       // On a slow connection, say so; if the app still hasn't started, offer to try again.
